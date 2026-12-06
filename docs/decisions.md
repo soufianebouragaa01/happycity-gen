@@ -224,6 +224,15 @@ Dépôt **public** : le notebook Kaggle le clone simplement, sans token.
 - **Dépôt GitHub** : public, https://github.com/soufianebouragaa01/happycity-gen
   (renseigné dans le notebook Kaggle).
 
+## D22 — Modèles v2 (06/12/2026)
+
+- 13 exécutions sur les paires v2 (Kaggle T4, commit 6ce11a6) dans `experiments/seed42|43|44/`.
+- Réponse à la cible a : pente 0,58–0,67 (v1 : ≈ 0) ; écart sur cible basse 0,12–0,13
+  (glouton ciblé : 0,16). Fidélité sur cibles atteignables 0,066–0,072 (v1 : 0,080–0,083 sur
+  les mêmes problèmes ; glouton ciblé : 0,034).
+- Les hooks pre-commit utilisent `uv run --no-sync` : un `uv run` simple resynchronisait
+  l'environnement sans les extras, et retirait Streamlit et Jupyter.
+
 ## Questions ouvertes
 
 - Date exacte du jalon J1 : laissée à `[JJ/MM/2026]`, à compléter par l'utilisateur.

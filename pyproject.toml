@@ -47,6 +47,7 @@ dev = [
     "pandas-stubs>=2.2",
     "types-tqdm",
     "types-shapely",
+    "pre-commit-hooks>=5.0",
 ]
 
 [build-system]

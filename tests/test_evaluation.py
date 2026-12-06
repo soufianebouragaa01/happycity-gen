@@ -69,3 +69,34 @@ def test_labels() -> None:
     )
     assert report.label_of(row) == "C – sans attention"
     assert report.label_of(pd.Series({"family": "référence", "method": "glouton"})) == "glouton"
+
+
+def test_condition_response_slopes() -> None:
+    """Pente = 1 pour un modèle qui suit a, 0 pour un modèle qui l'ignore."""
+    from happycity.evaluation import condition
+
+    rows = []
+    for tile in ("t1", "t2"):
+        for cible, a in (("basse", 0.5), ("haute", 0.9)):
+            rows.append(
+                {
+                    "method": "C-full-s42",
+                    "variant": "C",
+                    "seed": 42,
+                    "tile_id": tile,
+                    "b_frac": 0.02,
+                    "cible": cible,
+                    "a": a,
+                    "A400": a,
+                }
+            )  # suit a
+            # A ignore a : même A400 quelle que soit la cible
+            rows.append({"method": "A-full-s42", "variant": "A", "seed": 42, "tile_id": tile,
+                         "b_frac": 0.02, "cible": cible, "a": a, "A400": 0.9})  # fmt: skip
+    probe = pd.DataFrame(rows)
+    s = condition.slopes(probe).set_index("method")
+    assert s.loc[["C-full-s42"], "pente"].eq(1.0).all()
+    assert s.loc[["A-full-s42"], "pente"].eq(0.0).all()
+    table = condition.summary(probe).set_index("méthode")
+    assert table.loc["C", "sans réaction (pente < 0,1)"] == "0%"
+    assert table.loc["A", "sans réaction (pente < 0,1)"] == "100%"

@@ -1,32 +1,54 @@
+# Tous les hooks s'exécutent dans l'environnement uv du projet, via « python -m » :
+# - mêmes versions que la CI (uv.lock) ;
+# - Windows (Smart App Control) bloque les .exe que pre-commit installerait lui-même ;
+# - --no-sync : un « uv run » simple retirerait les extras (Streamlit, Jupyter).
 repos:
-  - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v5.0.0
-    hooks:
-      - id: trailing-whitespace
-      - id: end-of-file-fixer
-      - id: check-yaml
-      - id: check-toml
-      - id: check-added-large-files
-        args: ["--maxkb=1024"]
-        exclude: ^docs/rapport_soutenance\.pdf$   # rapport de soutenance (2,5 Mo, figures incluses)
-      - id: detect-private-key
-
-  # ruff et mypy s'exécutent dans l'environnement uv : mêmes versions que la CI (uv.lock).
   - repo: local
     hooks:
+      - id: trailing-whitespace
+        name: espaces en fin de ligne
+        entry: uv run --no-sync python -m pre_commit_hooks.trailing_whitespace_fixer
+        language: system
+        types: [text]
+      - id: end-of-file-fixer
+        name: retour à la ligne final
+        entry: uv run --no-sync python -m pre_commit_hooks.end_of_file_fixer
+        language: system
+        types: [text]
+      - id: check-yaml
+        name: YAML valide
+        entry: uv run --no-sync python -m pre_commit_hooks.check_yaml
+        language: system
+        types: [yaml]
+      - id: check-toml
+        name: TOML valide
+        entry: uv run --no-sync python -m pre_commit_hooks.check_toml
+        language: system
+        types: [toml]
+      - id: check-added-large-files
+        name: fichiers trop gros (> 1 Mo)
+        entry: uv run --no-sync python -m pre_commit_hooks.check_added_large_files --maxkb=1024
+        language: system
+        # rapports PDF de soutenance (figures incluses)
+        exclude: ^docs/(rapport_soutenance|compte_rendu_avancement)\.pdf$
+      - id: detect-private-key
+        name: clés privées
+        entry: uv run --no-sync python -m pre_commit_hooks.detect_private_key
+        language: system
+        types: [text]
       - id: ruff
         name: ruff (lint)
-        entry: uv run python -m ruff check --fix
+        entry: uv run --no-sync python -m ruff check --fix
         language: system
         types_or: [python, jupyter]
       - id: ruff-format
         name: ruff (format)
-        entry: uv run python -m ruff format
+        entry: uv run --no-sync python -m ruff format
         language: system
         types_or: [python, jupyter]
       - id: mypy
         name: mypy
-        entry: uv run python -m mypy   # python -m : contourne le blocage de mypy.exe par Windows
+        entry: uv run --no-sync python -m mypy
         language: system
         types: [python]
         pass_filenames: false

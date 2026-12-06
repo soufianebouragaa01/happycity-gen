@@ -61,8 +61,9 @@ uv sync --extra app && uv run happycity demo --ui         # interface Streamlit 
 ```
 
 La CLI, le notebook `notebooks/demo.ipynb` et l'interface appellent les mêmes fonctions
-(`src/happycity/demo.py`). Résultats et limites : `docs/evaluation.md`. Les modèles v1
-ignoraient la cible a ; les paires v2 corrigent ce défaut (`docs/baselines_pairs.md`).
+(`src/happycity/demo.py`). Résultats et limites : `docs/evaluation.md`. Les modèles v2
+suivent la cible a (pente de réponse 0,58–0,67) ; les modèles v1, qui l'ignoraient, sont
+archivés dans `experiments_v1/`.
 
 **Exécuter le projet pas à pas : [docs/guide_execution.md](docs/guide_execution.md).**
 

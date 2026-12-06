@@ -145,11 +145,11 @@ sweep""",
     ),
     (
         "md",
-        """**Non.** Le modèle donne le même A400 quelle que soit la cible : il **maximise l'accès
-avec le budget** et ignore a. Ce n'est pas propre à cette tuile : le test de réponse à la
-condition (`happycity evaluate`, `docs/evaluation.md`) donne une pente ≈ 0 pour A, B et C
-sur les 3 graines. Cause : les paires d'entraînement saturent toujours le budget, si bien
-que a n'apporte aucune information de plus que b.""",
+        """**Oui (modèles v2).** L'A400 obtenu suit la cible demandée, plus finement que le glouton
+ciblé, qui avance par parcelles entières. Sur tout le test synthétique, la pente de réponse
+vaut 0,58 à 0,67 pour A, B et C (3 graines), contre ≈ 0 pour les modèles v1 : ceux-ci,
+entraînés sur des paires qui saturaient toujours le budget, ignoraient a. Détails dans
+`docs/evaluation.md`.""",
     ),
     (
         "md",
@@ -168,10 +168,10 @@ summary[["méthode", "graines", "|â−a| atteignable", "|â−a| non atteignabl
     (
         "md",
         """**À retenir**
-- Les modèles placent bien les espaces verts (A400 proche du glouton, 2 fois moins d'écart
-  que l'aléatoire) mais **ignorent la cible a** : ils maximisent l'accès avec le budget ;
-- **C** est le seul valide à 100 % (grâce à la projection), au prix d'une **faible
-  diversité** ;
+- Les modèles v2 **suivent la cible a** (pente 0,58–0,67) et font mieux que l'aléatoire ;
+  le glouton ciblé, exact sur l'objectif, reste la meilleure référence de fidélité ;
+- **C** est le seul valide à 100 % (grâce à la projection) ; sa diversité reste plus faible
+  que celle de A ;
 - Ces indicateurs décrivent l'**accès piéton** et la **végétation**, pas le bonheur des
   habitants.""",
     ),

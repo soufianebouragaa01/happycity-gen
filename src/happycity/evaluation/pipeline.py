@@ -110,6 +110,20 @@ def write_report(
         ]
         b = report.by_budget(pl, split, labels).round(3)
         parts += ["### Par budget", "", coverage.to_markdown(b), ""]
+    probe_file = out / "condition_probe.parquet"
+    if probe_file.exists():
+        c = condition.summary(pd.read_parquet(probe_file))
+        c.to_csv(out / "condition_response.csv", index=False)
+        parts += [
+            "## Réponse à la condition a (test synthétique)",
+            "",
+            "Même tuile, même budget, deux cibles : basse (avant + 25 % de l'écart au glouton) "
+            "et haute (A400 du glouton). Pente = variation obtenue / variation demandée : "
+            "1 si le modèle suit a, 0 s'il l'ignore.",
+            "",
+            coverage.to_markdown(c),
+            "",
+        ]
     (out / "report.md").write_text("\n".join(parts), encoding="utf-8")
 
     figures.plot_abs_error(pl, splits, out / "figures" / "abs_error.png")
