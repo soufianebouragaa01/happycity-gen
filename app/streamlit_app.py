@@ -32,9 +32,21 @@ def _tiles(_cfg, key: str):  # type: ignore[no-untyped-def]
     return demo.available_tiles(_cfg)
 
 
+@st.cache_resource
+def _runs(_cfg, key: str):  # type: ignore[no-untyped-def]
+    # Lit la configuration des 13 modèles : une fois, pas à chaque clic.
+    return demo.available_runs(_cfg)
+
+
+@st.cache_resource(show_spinner="Chargement du modèle (une seule fois, jusqu'à une minute)…")
+def _warm_up(checkpoint: str, _run) -> bool:  # type: ignore[no-untyped-def]
+    demo.warm_up(_run)
+    return True
+
+
 cfg = _config(tuple(sys.argv[1:]))
 tiles = _tiles(cfg, str(cfg.paths.processed_dir))
-runs = demo.available_runs(cfg)
+runs = _runs(cfg, str(cfg.paths.experiments_dir))
 
 st.title("HappyCity Gen : scénarios d'espaces verts à Marrakech")
 st.caption(demo.DISCLAIMER)
@@ -55,6 +67,7 @@ with st.sidebar:
     default = demo.default_run(runs)
     run_name = st.selectbox("Modèle", names, index=names.index(default.name) if default else 0)
     run = next(r for r in runs if r.name == run_name)
+    _warm_up(str(run.checkpoint), run)  # modèle chargé à l'ouverture, pas au premier clic
 
     split_labels = {"test": "Guéliz (test réel)", "val": "Hivernage (validation réelle)",
                     "train": "Massira / Mabrouka et synthétique (entraînement)",

@@ -121,6 +121,15 @@ def _networks(checkpoint: str, device: str) -> tuple[Any, float]:
     return nets.generator, float(state["config"]["model"]["threshold"])
 
 
+def warm_up(run: RunInfo, device: str = "cpu") -> None:
+    """Charge le modèle à l'avance (PyTorch + poids) pour que le premier scénario soit rapide.
+
+    Le premier chargement de PyTorch peut prendre plusieurs dizaines de secondes sous
+    Windows ; l'interface l'appelle donc dès l'ouverture plutôt qu'au premier clic.
+    """
+    _networks(str(run.checkpoint), device)
+
+
 def run_scenario(
     cfg: DictConfig,
     run: RunInfo,
