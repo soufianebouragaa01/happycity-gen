@@ -1,0 +1,9 @@
+# Corpus 100 % réel « Maroc » (vrais parcs cachés) : happycity train train=maroc data=maroc paths=maroc
+# Le jeu d'entraînement compte 1 104 paires (12 157 en v2) : 35 pas par époque au lieu de 380.
+# 150 époques ≈ 5 200 pas, soit un tiers des pas de la v2 (≈ 15 000).
+defaults:
+  - default
+  - _self_
+epochs: 150
+checkpoint_every: 25
+selection_split: val      # validation réelle (Agadir) : il n'y a plus de val_synth

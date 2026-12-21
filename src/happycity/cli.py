@@ -206,6 +206,85 @@ def evaluate(
 
 
 @app.command()
+def timing(
+    overrides: Overrides = None,
+    run: Annotated[str | None, typer.Option(help="Exécution (défaut : C complet).")] = None,
+    split: Annotated[str, typer.Option(help="Split des problèmes.")] = "test_synth",
+    n_problems: Annotated[int, typer.Option(help="Nombre de problèmes tirés.")] = 60,
+    n: Annotated[int, typer.Option(help="Propositions / solutions par problème.")] = 3,
+    device: Annotated[str, typer.Option(help="cpu ou cuda.")] = "cpu",
+) -> None:
+    """Temps de calcul du générateur et du glouton (mêmes problèmes, même processeur)."""
+    from pathlib import Path
+
+    import pandas as pd
+
+    from happycity import demo as d
+    from happycity.evaluation.timing import summarize, time_problems
+
+    cfg = _config(overrides)
+    runs = d.available_runs(cfg)
+    chosen = next((r for r in runs if r.name == run), None) if run else d.default_run(runs)
+    if chosen is None:
+        typer.secho("Aucun modèle entraîné trouvé.", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1)
+    out = Path(cfg.paths.experiments_dir) / "evaluation"
+    problems = pd.read_parquet(out / "problems.parquet")
+    problems = problems[(problems["split"] == split)
+                        & (problems["target_type"] == "a posteriori")]  # fmt: skip
+    problems = problems.sample(min(n_problems, len(problems)), random_state=0)
+    times = time_problems(cfg, problems, chosen, n=n, device=device)
+    times.to_csv(out / f"timing_{split}_{device}.csv", index=False)
+    summary = summarize(times)
+    summary.to_csv(out / f"timing_summary_{split}_{device}.csv", index=False)
+    typer.echo(f"{chosen.name} · {len(times)} problèmes · {device}")
+    typer.echo(summary.round(1).to_string(index=False))
+
+
+@app.command("response-curve")
+def response_curve(
+    overrides: Overrides = None,
+    n_tiles: Annotated[int, typer.Option(help="Tuiles du test synthétique.")] = 40,
+    budget: Annotated[float, typer.Option(help="Budget b fixé.")] = 0.03,
+    v1_dir: Annotated[str, typer.Option(help="Modèles v1 à comparer (vide : aucun).")] = (
+        "experiments_v1"
+    ),
+    device: Annotated[str, typer.Option(help="cpu ou cuda.")] = "cpu",
+) -> None:
+    """Courbe A400 obtenu en fonction de la cible a (A, B, C v2 ; C v1 ; glouton ciblé)."""
+    from pathlib import Path
+
+    import pandas as pd
+
+    from happycity.evaluation.condition import plot_response_curve
+    from happycity.evaluation.condition import response_curve as sweep
+    from happycity.evaluation.runner import discover_runs
+
+    cfg = _config(overrides)
+    _logging()
+    out = Path(cfg.paths.experiments_dir) / "evaluation"
+    problems = pd.read_parquet(out / "problems.parquet")
+    runs = [r for r in discover_runs(Path(cfg.paths.experiments_dir)) if r.ablation == "full"]
+    v1 = Path(v1_dir) if v1_dir else None
+    if v1 is not None and v1.exists():
+        from dataclasses import replace
+
+        runs += [replace(r, name="v1-" + r.name) for r in discover_runs(v1)
+                 if r.name == "C-full-s42"]  # fmt: skip
+    curve = sweep(cfg, problems, runs, b_frac=budget, n_tiles=n_tiles, device=device)
+    curve.to_parquet(out / "response_curve.parquet")
+    labels = {
+        "A (v2)": "A-full-",
+        "B (v2)": "B-full-",
+        "C (v2)": "C-full-",
+        "C v1 (avant correction)": "v1-C-full-",
+        "glouton ciblé": "glouton ciblé",
+    }
+    plot_response_curve(curve, out / "figures" / "response_curve.png", labels)
+    typer.echo(f"✓ courbe : {out / 'figures' / 'response_curve.png'}")
+
+
+@app.command()
 def demo(
     overrides: Overrides = None,
     tile: Annotated[str, typer.Option(help="Tuile, par ex. gueliz_11 ou synth_00545.")] = (

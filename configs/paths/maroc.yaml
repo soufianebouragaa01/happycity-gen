@@ -1,0 +1,9 @@
+# Corpus 100 % réel « Maroc » : sorties séparées de la version Marrakech + synthétique.
+# L'extrait OSM national (raw_dir) et les limites de zones sont partagés.
+data_dir: ${oc.env:HAPPYCITY_DATA_DIR,data}
+raw_dir: ${.data_dir}/raw
+interim_dir: ${.data_dir}/maroc/interim
+processed_dir: ${.data_dir}/maroc/processed
+dataset_dir: ${.processed_dir}/dataset
+boundaries_dir: ${.data_dir}/boundaries
+experiments_dir: ${oc.env:HAPPYCITY_EXPERIMENTS_DIR,experiments_maroc}

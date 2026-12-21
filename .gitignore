@@ -15,6 +15,7 @@ dist/
 data/raw/*
 data/interim/*
 data/processed/*
+data/maroc/
 !data/**/.gitkeep
 
 # Polygones manuels des quartiers : versionnés (petits, documentés)
@@ -23,6 +24,7 @@ data/processed/*
 # Sorties d'expériences
 experiments/
 experiments_v1/
+experiments_maroc/
 outputs/
 multirun/
 runs/

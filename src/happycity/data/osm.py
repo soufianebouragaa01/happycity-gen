@@ -34,6 +34,7 @@ from happycity.data.network import attach_origins, infer_entrances
 RELEVANT_KEYS = (
     "building",
     "leisure",
+    "garden:type",
     "landuse",
     "natural",
     "amenity",

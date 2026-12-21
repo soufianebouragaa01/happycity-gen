@@ -1,0 +1,21 @@
+# Corpus 100 % RÉEL : quartiers de tout le Maroc (aucune carte synthétique).
+# Zones et splits : data/boundaries/maroc_zones.geojson (scripts/make_zones_maroc.py).
+# Règles OSM, tuiles et canaux : identiques à marrakech.yaml.
+# Utilisation : happycity extract data=maroc paths=maroc
+defaults:
+  - marrakech
+  - _self_
+
+source: real
+city: Maroc
+zones_file: maroc_zones.geojson
+districts: []
+green:
+  exclude_tags:          # s'ajoute aux exclusions de marrakech.yaml
+    garden:type: [residential, private]   # jardins de maisons : ni publics, ni exemples
+pairs:
+  target_source: real_parks   # cibles = vrais parcs cachés (docs/maroc.md, étape 3)
+split:
+  train: []   # lus dans zones_file : une ville entière est dans un seul split
+  val: []
+  test: []

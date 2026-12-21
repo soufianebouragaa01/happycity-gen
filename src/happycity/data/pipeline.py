@@ -23,7 +23,6 @@ from happycity.data.osm import (
     extraction_area,
     fetch_overpass,
     layers_from_osm,
-    load_zone,
     read_osm_xml,
 )
 from happycity.data.pairs import synthetic_split, tile_pairs
@@ -36,10 +35,12 @@ from happycity.data.raster import (
     tile_grid,
 )
 from happycity.data.synthetic import generate_map
+from happycity.data.zones import study_zones, zone_splits
 from happycity.metrics import TileAccessContext, evaluate_tile, served_origins, unserved_raster
 
 log = logging.getLogger(__name__)
 T = TypeVar("T")
+MAX_ZONE_PLOTS = 12  # cartes de contrôle individuelles (le corpus Maroc a des centaines de zones)
 
 
 def osm_dir(cfg: DictConfig) -> Path:
@@ -58,61 +59,66 @@ def coverage_dir(cfg: DictConfig) -> Path:
 
 
 def split_of(cfg: DictConfig) -> dict[str, str]:
-    """Quartier → split (train / val / test)."""
-    split = cfg.data.split
-    return {name: part for part in ("train", "val", "test") for name in split[part]}
+    """Zone réelle → split (train / val / test)."""
+    return zone_splits(cfg)
+
+
+ExtractJob = tuple[DictConfig, str, Polygon, tuple[Path, Path] | None, dict[str, object]]
+
+
+def _extract_one(job: ExtractJob) -> Path:
+    cfg, name, zone, clip, meta = job
+    area = extraction_area(zone, cfg.data)
+    if clip is not None:
+        features, graph = read_osm_xml(*clip, area, cfg.data)
+    else:
+        features, graph = fetch_overpass(area, cfg.data, Path(cfg.paths.raw_dir) / "osmnx_cache")
+    layers = layers_from_osm(name, zone, features, graph, cfg.data)
+    layers.meta.update(meta)
+    target = osm_dir(cfg) / name
+    layers.save(target)
+    return target
 
 
 def run_extract(
-    cfg: DictConfig, districts: Sequence[str] | None = None, force: bool = False
+    cfg: DictConfig,
+    districts: Sequence[str] | None = None,
+    force: bool = False,
+    workers: int | None = None,
 ) -> list[Path]:
     """Extrait les zones demandées (toutes par défaut) ; ignore celles déjà extraites."""
-    wanted = list(districts) if districts else [d.name for d in cfg.data.districts]
-    known = {d.name: d for d in cfg.data.districts}
+    known = study_zones(cfg)
+    wanted = list(districts) if districts else list(known)
     unknown = set(wanted) - set(known)
     if unknown:
         raise ValueError(f"zones inconnues : {sorted(unknown)}")
     todo = [n for n in wanted if force or not (osm_dir(cfg) / n / "meta.json").exists()]
-    zones: dict[str, Polygon] = {}
-    for name in todo:
-        district = known[name]
-        if district.boundary_file is None:
-            raise ValueError(
-                f"{name} : aucune limite OSM exploitable ; renseigner boundary_file "
-                "(voir docs/boundaries.md)"
-            )
-        zones[name] = load_zone(
-            Path(cfg.paths.boundaries_dir) / district.boundary_file, cfg.data.crs
-        )
-    areas = {name: extraction_area(zone, cfg.data) for name, zone in zones.items()}
+    zones = {name: known[name][0] for name in todo}
     extraction = cfg.data.extraction
     raw_osm = Path(cfg.paths.raw_dir) / "osm"
+    clips: dict[str, tuple[Path, Path]] = {}
+    source_meta: dict[str, object] = {}
+    n_workers = 1  # Overpass : une requête à la fois
 
-    if extraction.source == "pbf" and areas:
+    if extraction.source == "pbf" and zones:
         from happycity.data.pbf import clip_pbf, download_pbf, snapshot_info  # osmium : DLL native
 
         pbf_path = download_pbf(
             extraction.pbf_url, raw_osm / extraction.pbf_file, extraction.user_agent
         )
-        log.info("découpage de %s pour %s…", pbf_path.name, ", ".join(areas))
+        areas = {name: extraction_area(zone, cfg.data) for name, zone in zones.items()}
+        log.info("découpage de %s pour %d zone(s)…", pbf_path.name, len(areas))
         clips = clip_pbf(pbf_path, areas, raw_osm / "clips", cfg.data.network.network_type)
-        source_meta: dict[str, object] = {"osm_source": "pbf", **snapshot_info(pbf_path)}
+        source_meta = {"osm_source": "pbf", **snapshot_info(pbf_path)}
+        n_workers = int(workers or cfg.data.raster.workers)
     elif extraction.source == "overpass":
         source_meta = {"osm_source": "overpass", "url": extraction.overpass_url}
-    elif areas:
+    elif zones:
         raise ValueError(f"source OSM inconnue : {extraction.source!r}")
 
-    for name, zone in zones.items():
-        log.info("construction des couches de %s…", name)
-        if extraction.source == "pbf":
-            features, graph = read_osm_xml(*clips[name], areas[name], cfg.data)
-        else:
-            features, graph = fetch_overpass(
-                areas[name], cfg.data, Path(cfg.paths.raw_dir) / "osmnx_cache"
-            )
-        layers = layers_from_osm(name, zone, features, graph, cfg.data)
-        layers.meta.update(source_meta, boundary_file=known[name].boundary_file)
-        layers.save(osm_dir(cfg) / name)
+    log.info("construction des couches de %d zone(s)…", len(zones))
+    jobs = [(cfg, name, zone, clips.get(name), source_meta) for name, zone in zones.items()]
+    _pool_map(_extract_one, jobs, n_workers)
     return [osm_dir(cfg) / n for n in wanted]
 
 
@@ -166,7 +172,7 @@ def run_coverage_report(cfg: DictConfig, synthetic_sample: int = 60) -> Path:
             gaps["gap_m"] >= float(cfg.data.split.border_buffer_m)
         )
         gaps.to_csv(out / "zone_gaps.csv", index=False)
-        for layers in real:
+        for layers in real[:MAX_ZONE_PLOTS]:
             coverage.plot_layers(layers, out / f"zone_{layers.name}.png")
         coverage.plot_overview(real, splits, out / "overview.png")
         sections += [
@@ -245,7 +251,7 @@ def _rasterize_zone(job: RasterJob) -> list[dict[str, Any]]:
     layers = UrbanLayers.load(directory)
     size_m = float(cfg.data.tile.size_px) * float(cfg.data.tile.m_per_px)
     if source == "osm":
-        grid = tile_grid(layers.zone, size_m, float(cfg.data.raster.real_stride_m))
+        grid = tile_grid(zones[layers.name][0], size_m, float(cfg.data.raster.real_stride_m))
         specs = [
             TileSpec(f"{layers.name}_{i}{j}", source, layers.name, split, x, y, size_m)
             for i, j, x, y in grid
@@ -286,10 +292,15 @@ def run_rasterize(cfg: DictConfig, workers: int | None = None) -> Path:
     jobs: list[RasterJob] = []
     if source in ("real", "mixed"):
         real_dirs = sorted(p for p in osm_dir(cfg).glob("*") if (p / "meta.json").exists())
+        known = study_zones(cfg) if real_dirs else {}
         zones: dict[str, tuple[Polygon, str]] = {}
         for d in real_dirs:
             name, zone = _zone_header(d)
-            zones[name] = (zone, splits.get(name, "unassigned"))
+            # Polygone de la configuration s'il existe (carré exact), sinon celui de l'extraction.
+            zones[name] = (
+                known[name][0] if name in known else zone,
+                splits.get(name, "unassigned"),
+            )
         jobs += [(cfg, d, "osm", zones[d.name][1], zones) for d in real_dirs]
     if source in ("synthetic", "mixed"):
         synth_split = str(cfg.data.split.synthetic_in[0])
@@ -348,8 +359,11 @@ def _annotation_summary(index: pd.DataFrame, out: Path) -> None:
 def _tile_figures(cfg: DictConfig, index: pd.DataFrame, out: Path) -> None:
     """Planches de contrôle visuel : quelques tuiles réelles et synthétiques."""
     saved = index[index["file"].notna()]
+    real = saved[saved["source"] == "osm"]
+    if real["zone"].nunique() > MAX_ZONE_PLOTS // 2:  # corpus Maroc : une tuile par split
+        real = real.groupby("split").head(1)
     groups = {
-        "real": (saved[saved["source"] == "osm"].groupby("zone").head(2), osm_dir(cfg)),
+        "real": (real.groupby("zone").head(2).head(MAX_ZONE_PLOTS), osm_dir(cfg)),
         "synthetic": (saved[saved["source"] == "synthetic"].head(4), synthetic_dir(cfg)),
     }
     for name, (sel, source_dir) in groups.items():
@@ -521,8 +535,100 @@ def load_pair_masks(cfg: DictConfig, pair_file: str) -> np.ndarray:
         return np.unpackbits(data["masks"], axis=-1)[..., : shape[-1]].astype(bool)
 
 
+RealPairJob = tuple[DictConfig, str, list[tuple[str, str]]]
+
+
+def _real_pairs_zone(job: RealPairJob) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Paires « vrai parc caché » des tuiles d'une zone (tuiles virtuelles enregistrées)."""
+    from happycity.data.real_pairs import park_pair, target_parks
+
+    cfg, zone, items = job
+    layers = UrbanLayers.load(osm_dir(cfg) / zone)
+    rows, baselines = [], []
+    for name, split in items:
+        spec = TileRaster.load(tiles_dir(cfg) / name).spec
+        for _, park in target_parks(layers, spec, cfg.data).iterrows():
+            row, tile, ctx, mask, baseline = park_pair(layers, spec, park, split, cfg.data)
+            if tile is not None:
+                file = f"{row['tile_id']}.npz"
+                tile.save(tiles_dir(cfg) / file)
+                ctx.save(context_dir(cfg) / file)
+                out = pairs_dir(cfg) / file
+                out.parent.mkdir(parents=True, exist_ok=True)
+                np.savez_compressed(
+                    out, masks=np.packbits(mask[None], axis=-1), shape=np.array((1, *mask.shape))
+                )
+                row |= {"pair_file": file, "mask_index": 0}
+            if baseline is not None:
+                baselines.append(baseline)
+            rows.append(row)
+    return rows, baselines
+
+
+def run_make_real_pairs(cfg: DictConfig, workers: int | None = None) -> Path:
+    """Paires à partir des vrais parcs : chaque parc caché devient un exemple."""
+    out = Path(cfg.paths.processed_dir)
+    index = pd.read_parquet(out / "tiles.parquet")
+    usable = index[index["file"].notna() & index["source"].eq("osm")].copy()
+    usable["pair_split"] = usable["split"]
+    check_split_integrity(usable, cfg)
+    jobs: list[RealPairJob] = [
+        (cfg, str(zone), list(zip(g["file"], g["split"], strict=True)))
+        for zone, g in usable.groupby("zone")
+    ]
+    results = _pool_map(_real_pairs_zone, jobs, int(workers or cfg.data.raster.workers))
+    pairs = pd.DataFrame([r for rows, _ in results for r in rows])
+    baselines = pd.DataFrame([b for _, bs in results for b in bs])
+    pairs = pairs.sort_values(["tile_id"]).reset_index(drop=True)
+    pairs.insert(0, "pair_id", pairs["tile_id"] + "_s0")
+    pairs.to_parquet(out / "pairs.parquet", index=False)
+    baselines.to_parquet(out / "baselines.parquet", index=False)
+    _real_pairs_report(pairs, baselines, out)
+    return out
+
+
+def _real_pairs_report(pairs: pd.DataFrame, baselines: pd.DataFrame, out: Path) -> None:
+    """Rapport des paires « vrai parc » : effectifs, gains, références au même budget."""
+    kept = pairs[pairs["excluded"] == ""]
+    by_split = (
+        kept.groupby("split")
+        .agg(
+            tuiles=("base_tile", "nunique"),
+            paires=("pair_id", "count"),
+            parcs=("park_osm_id", "nunique"),
+            surface_med_m2=("park_m2", "median"),
+            b_moy=("b_frac", "mean"),
+            A400_avant=("A400_before", "mean"),
+            a_cible=("a_target", "mean"),
+            habitations_gagnees_med=("new_origins", "median"),
+            satures=("saturated", "mean"),
+        )
+        .round(3)
+        .reset_index()
+    )
+    reasons = pairs["excluded"].replace("", "conservée").value_counts().rename_axis("motif")
+    ref = (
+        baselines.groupby("split")
+        .agg(
+            vrai_parc=("real_A400", "mean"),
+            glouton=("greedy_A400", "mean"),
+            aleatoire=("random_A400", "mean"),
+            avant=("A400_before", "mean"),
+        )
+        .round(3)
+        .reset_index()
+    )
+    parts = ["# Paires « vrai parc caché »", "", "## Paires par split", ""]
+    parts += [coverage.to_markdown(by_split), "", "## Candidats écartés", ""]
+    parts += [coverage.to_markdown(reasons.reset_index()), ""]
+    parts += ["## A400 moyen au même budget (surface du parc)", "", coverage.to_markdown(ref), ""]
+    (out / "pairs_report.md").write_text("\n".join(parts), encoding="utf-8")
+
+
 def run_make_pairs(cfg: DictConfig, workers: int | None = None) -> Path:
     """Paires avant/après + références (aléatoire, glouton) pour toutes les tuiles exploitables."""
+    if str(cfg.data.pairs.target_source) == "real_parks":
+        return run_make_real_pairs(cfg, workers)
     out = Path(cfg.paths.processed_dir)
     index = pd.read_parquet(out / "tiles.parquet")
     usable = index[index["usable"].astype(bool) & index["file"].notna()].copy()
@@ -702,6 +808,7 @@ def run_make_dataset(cfg: DictConfig, workers: int | None = None) -> Path:
     out = dataset_dir(cfg)
     processed = Path(cfg.paths.processed_dir)
     pairs = pd.read_parquet(processed / "pairs.parquet")
+    pairs = pairs[pairs["pair_file"].notna()].copy()  # paires « vrai parc » écartées : sans tuile
     files = sorted(pairs["pair_file"].unique())
     jobs: list[DatasetJob] = [(cfg, f, []) for f in files]
     results = _pool_map(_dataset_tile, jobs, int(workers or cfg.data.raster.workers))

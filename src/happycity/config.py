@@ -244,6 +244,11 @@ class PairsConfig:
     random_draws: int = 10
     synthetic_val_fraction: float = 0.1
     synthetic_test_fraction: float = 0.1
+    target_source: str = "greedy"  # greedy (supervision simulée) | real_parks (vrais parcs cachés)
+    park_min_m2: float = 500.0
+    park_max_m2: float = 52_000.0  # 5 % d'une tuile : le plus grand budget évalué
+    park_min_inside: float = 0.95  # part de la surface du parc dans la tuile
+    min_new_origins: int = 1  # le parc doit desservir au moins une nouvelle habitation
 
 
 @dataclass
@@ -254,6 +259,7 @@ class DataConfig:
     city: str = "Marrakech"
     crs: str = "EPSG:32629"
     districts: list[DistrictConfig] = field(default_factory=list)
+    zones_file: str | None = None  # GeoJSON nom + split ; remplace districts et split
     tile: TileConfig = field(default_factory=TileConfig)
     buffer_m: float = 400.0
     access_radius_m: float = 400.0

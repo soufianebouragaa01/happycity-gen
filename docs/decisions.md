@@ -233,6 +233,27 @@ Dépôt **public** : le notebook Kaggle le clone simplement, sans token.
 - Les hooks pre-commit utilisent `uv run --no-sync` : un `uv run` simple resynchronisait
   l'environnement sans les extras, et retirait Streamlit et Jupyter.
 
+## D23 — Remarques de l'encadrante (08/12/2026)
+
+- Type de modèle explicité (cGAN pix2pix ; ni cVAE, ni diffusion) et fonction de perte
+  écrite en entier dans le rapport.
+- Projection appliquée aussi à A et B dans le rapport (l'évaluation la calculait déjà) :
+  validité à 100 % pour les trois, précision équivalente. La validité vient de la projection.
+- Glouton (maximise) ajouté au tableau de Guéliz ; diversité signalée comme limite.
+- Nouvelles commandes : `happycity timing` (temps générateur contre glouton, même processeur)
+  et `happycity response-curve` (A400 obtenu selon a, balayage contrôlé, v1 en comparaison).
+- Le test réel est présenté comme une vérification de validité. L'affirmation « deux fois
+  mieux que le hasard » a été retirée : l'évaluation ne la justifie pas (0,067–0,072 contre
+  0,090 d'écart à la cible).
+
+## D24 — Corpus 100 % réel (16/12/2026, validé par l'utilisateur)
+
+- Demande de l'encadrante après la soutenance : données réelles, dans tout le Maroc.
+- Cibles = **vrais parcs existants**, cachés puis à replacer. Le glouton ne sert plus de
+  supervision ; il reste une méthode de comparaison.
+- Split par ville : test Rabat-Salé-Témara, validation Agadir, entraînement ailleurs.
+- Jardins de maisons (`garden:type=residential`) exclus. Détails : `docs/maroc.md`.
+
 ## Questions ouvertes
 
 - Date exacte du jalon J1 : laissée à `[JJ/MM/2026]`, à compléter par l'utilisateur.

@@ -120,3 +120,110 @@ def summary(probe: pd.DataFrame) -> pd.DataFrame:
                      "|â−a| cible basse": fmt("err_basse", 3),
                      "|â−a| cible haute": fmt("err_haute", 3)})  # fmt: skip
     return pd.DataFrame(rows)
+
+
+# --------------------------------------------------------------------------- courbe de réponse
+
+CURVE_LEVELS = (0.0, 0.2, 0.4, 0.6, 0.8, 1.0)
+
+
+def response_curve(
+    cfg: DictConfig,
+    problems: pd.DataFrame,
+    runs: list[RunInfo],
+    *,
+    split: str = "test_synth",
+    b_frac: float = 0.03,
+    n_tiles: int = 40,
+    levels: tuple[float, ...] = CURVE_LEVELS,
+    device: str = "cpu",
+) -> pd.DataFrame:
+    """A400 obtenu pour plusieurs cibles a, à tuile et budget fixés (balayage contrôlé).
+
+    Pour chaque tuile, la cible va de l'A400 actuel (niveau 0) à l'A400 du glouton
+    (niveau 1). Seule a change : même tuile, même budget, mêmes codes z. On ne garde que
+    les tuiles où cet écart vaut au moins ``MIN_GAP``. Une ligne par (méthode, tuile, niveau).
+    """
+    from happycity.models.inference import load_checkpoint, propose
+
+    params = metric_params(cfg.data)
+    cases = (
+        problems[(problems["split"] == split) & np.isclose(problems["b_frac"], b_frac)]
+        .drop_duplicates("tile_id")
+        .loc[lambda d: d["greedy_A400"] - d["A400_before"] >= MIN_GAP]
+        .sort_values("tile_id")
+        .head(n_tiles)
+    )
+    n = int(cfg.eval.n_proposals)
+    data = {}
+    for c in cases.to_dict("records"):
+        tile = TileRaster.load(tiles_dir(cfg) / c["pair_file"])
+        ctx = TileAccessContext.load(context_dir(cfg) / c["pair_file"])
+        data[c["tile_id"]] = (tile, ctx, _inputs(tile))
+
+    def target(c: dict[Any, Any], t: float) -> float:
+        return float(c["A400_before"] + t * (c["greedy_A400"] - c["A400_before"]))
+
+    rows: list[dict[str, Any]] = []
+    for c in cases.to_dict("records"):
+        tile, ctx, _ = data[c["tile_id"]]
+        problem = make_problem(tile, ctx, params)
+        for t in levels:
+            ref = targeted_greedy_placement(problem, int(c["budget_px"]), target(c, t))
+            rows.append({"method": "glouton ciblé", "variant": "", "seed": -1,
+                         "tile_id": c["tile_id"], "niveau": t, "a": target(c, t),
+                         "A400": evaluate_tile(ctx, ref.mask, params=params).A400})  # fmt: skip
+    for run in runs:
+        nets, state = load_checkpoint(run.checkpoint, device)
+        thr = float(state["config"]["model"]["threshold"])
+        for c in cases.to_dict("records"):
+            _, ctx, x = data[c["tile_id"]]
+            z_seed = stable_seed(cfg.eval.seed, c["tile_id"], c["b_frac"])  # mêmes z à tout niveau
+            for t in levels:
+                props = propose(nets.generator, x, float(c["b_frac"]), target(c, t),
+                                int(c["budget_px"]), n=n, threshold=thr, seed=z_seed)  # fmt: skip
+                a400 = np.mean([evaluate_tile(ctx, p.deployed(True), params=params).A400
+                                for p in props])  # fmt: skip
+                rows.append({"method": run.name, "variant": run.variant, "seed": run.seed,
+                             "tile_id": c["tile_id"], "niveau": t, "a": target(c, t),
+                             "A400": float(a400)})  # fmt: skip
+        log.info("courbe de réponse : %s", run.name)
+    return pd.DataFrame(rows)
+
+
+def plot_response_curve(curve: pd.DataFrame, path: Any, labels: dict[str, str]) -> None:
+    """A400 obtenu moyen en fonction de la cible a moyenne, par niveau (± écart-type entre graines).
+
+    ``labels`` associe un nom de courbe à un motif de méthode (``"C v2": "C-full-"``).
+    """
+    import matplotlib.pyplot as plt
+
+    colors = ["#9aa89f", "#2a78d6", "#1d6a48", "#8a5a00", "#eb6834", "#55625b"]
+    fig, ax = plt.subplots(figsize=(6.4, 4.6))
+    lo = float(curve.groupby("niveau")["a"].mean().min()) - 0.06
+    ax.plot([lo, 1], [lo, 1], color="#bbbbbb", lw=1, ls="--", label="idéal (obtenu = demandé)")
+    ax.set_xlim(lo, 1.0)
+    ax.set_ylim(lo, 1.0)
+    for (label, pattern), color in zip(labels.items(), colors, strict=False):
+        sub = curve[curve["method"].str.startswith(pattern)]
+        if sub.empty:
+            continue
+        per_seed = sub.groupby(["method", "niveau"]).agg(a=("a", "mean"), A400=("A400", "mean"))
+        lvl = per_seed.groupby("niveau").agg(a=("a", "mean"), m=("A400", "mean"),
+                                             s=("A400", "std"))  # fmt: skip
+        dotted = "glouton" in label
+        ax.plot(lvl["a"], lvl["m"], color=color, lw=2, label=label,
+                ls=":" if dotted else "-", marker="s" if dotted else "o")  # fmt: skip
+        if lvl["s"].notna().any():
+            ax.fill_between(lvl["a"], lvl["m"] - lvl["s"].fillna(0), lvl["m"] + lvl["s"].fillna(0),
+                            color=color, alpha=0.15, lw=0)  # fmt: skip
+    ax.set_xlabel("cible a demandée (moyenne par niveau)")
+    ax.set_ylabel("A400 obtenu, métrique exacte (moyenne)")
+    n_tiles = curve["tile_id"].nunique()
+    ax.set_title(f"Réponse à la cible a : {n_tiles} tuiles du test synthétique, budget fixé",
+                 fontsize=10)  # fmt: skip
+    ax.grid(alpha=0.3)
+    ax.legend(fontsize=8.5, loc="lower right")
+    fig.tight_layout()
+    fig.savefig(path, dpi=170)
+    plt.close(fig)
