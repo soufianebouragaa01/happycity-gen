@@ -30,7 +30,7 @@ repos:
         entry: uv run --no-sync python -m pre_commit_hooks.check_added_large_files --maxkb=1024
         language: system
         # livrables de soutenance (figures incluses) : liste fermée, rien d'autre
-        exclude: ^docs/((rapport_soutenance|compte_rendu_avancement|Rapport_HappyCity_Gen|Guide_soutenance_HappyCity_Gen)\.pdf|Rapport_HappyCity_Gen\.docx|Presentation_HappyCity_Gen\.pptx|Demo_HappyCity_Gen\.mp4|rapport_latex\.zip)$
+        exclude: ^docs/((rapport_soutenance|compte_rendu_avancement|Rapport_HappyCity_Gen|Rapport_HappyCity_Gen_LaTeX|Guide_soutenance_HappyCity_Gen)\.pdf|Rapport_HappyCity_Gen\.docx|Presentation_HappyCity_Gen\.pptx|Demo_HappyCity_Gen\.mp4|rapport_latex\.zip)$
       - id: detect-private-key
         name: clés privées
         entry: uv run --no-sync python -m pre_commit_hooks.detect_private_key
