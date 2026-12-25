@@ -48,8 +48,15 @@ cfg = _config(tuple(sys.argv[1:]))
 tiles = _tiles(cfg, str(cfg.paths.processed_dir))
 runs = _runs(cfg, str(cfg.paths.experiments_dir))
 
-st.title("HappyCity Gen : scénarios d'espaces verts à Marrakech")
+REAL = demo.real_parks(cfg)  # corpus réel « Maroc » : un vrai parc caché par tuile
+st.title("HappyCity Gen : scénarios d'espaces verts "
+         + ("au Maroc (données réelles)" if REAL else "à Marrakech"))  # fmt: skip
 st.caption(demo.DISCLAIMER)
+if REAL:
+    st.caption("Chaque tuile est un quartier réel dont un parc existant a été caché : le "
+               "modèle propose où remettre de la verdure. Limite connue : sur ce corpus, le "
+               "modèle suit la surface b mais ignore presque la cible a (courbe de réponse "
+               "plate) ; le glouton ciblé, lui, la suit.")  # fmt: skip
 
 if not runs:
     st.error(
@@ -69,23 +76,47 @@ with st.sidebar:
     run = next(r for r in runs if r.name == run_name)
     _warm_up(str(run.checkpoint), run)  # modèle chargé à l'ouverture, pas au premier clic
 
-    split_labels = {"test": "Guéliz (test réel)", "val": "Hivernage (validation réelle)",
-                    "train": "Massira / Mabrouka et synthétique (entraînement)",
-                    "test_synth": "Synthétique (test)",
-                    "val_synth": "Synthétique (validation)"}  # fmt: skip
+    if REAL:
+        split_labels = {"test": "Rabat-Salé-Témara (test)", "val": "Agadir (validation)",
+                        "train": "Autres villes (entraînement)"}  # fmt: skip
+    else:
+        split_labels = {"test": "Guéliz (test réel)", "val": "Hivernage (validation réelle)",
+                        "train": "Massira / Mabrouka et synthétique (entraînement)",
+                        "test_synth": "Synthétique (test)",
+                        "val_synth": "Synthétique (validation)"}  # fmt: skip
     splits = [s for s in split_labels if s in set(tiles["split"])]
     split = st.selectbox("Jeu de tuiles", splits, format_func=lambda s: split_labels[s])
-    choices = tiles[tiles["split"] == split]
-    tile_id = st.selectbox("Tuile", list(choices["tile_id"]))
-    row = choices.set_index("tile_id").loc[tile_id]
+    choices = tiles[tiles["split"] == split].set_index("tile_id")
+    if REAL:
+        tiles_list = list(choices.index)
+        # Ouverture sur la tuile représentative de l'évaluation (erreur de C proche de la médiane).
+        start = tiles_list.index(demo.DEMO_TILE) if demo.DEMO_TILE in tiles_list else 0
+        tile_id = st.selectbox(
+            "Tuile (parc caché)", tiles_list, index=start,
+            format_func=lambda t: f"{t} · {choices.loc[t, 'park_name']} "
+                                  f"({choices.loc[t, 'park_m2']:,.0f} m²)",
+        )  # fmt: skip
+    else:
+        tile_id = st.selectbox("Tuile", list(choices.index))
+    row = choices.loc[tile_id]
 
-    fractions = sorted(float(c.removeprefix("greedy_")) for c in tiles.columns
-                       if c.startswith("greedy_"))  # fmt: skip
-    b_frac = st.select_slider("Budget b (part de la tuile)", fractions, value=fractions[1],
-                              format_func=lambda f: f"{f:.0%}")  # fmt: skip
-    greedy_max = float(row[f"greedy_{b_frac:.2f}"])
-    default_a = math.floor(greedy_max * 100) / 100  # arrondi vers le bas : reste atteignable
-    a_target = st.slider("Cible a (A400 visé)", 0.0, 1.0, value=default_a, step=0.01)
+    budget_px: int | None = None
+    if REAL:
+        st.markdown(f"Budget b = surface du parc caché : **{row['park_b']:.2%}** de la tuile "
+                    f"({int(row['park_px'])} px).")  # fmt: skip
+        b_frac, budget_px = float(row["park_b"]), int(row["park_px"])
+        greedy_max = float(row["greedy_park"])
+        default_a = math.floor(float(row["park_a"]) * 100) / 100  # A400 avec le vrai parc
+        a_label = "Cible a (A400 visé ; défaut : A400 avec le vrai parc)"
+    else:
+        fractions = sorted(float(c.removeprefix("greedy_")) for c in tiles.columns
+                           if c.startswith("greedy_"))  # fmt: skip
+        b_frac = st.select_slider("Budget b (part de la tuile)", fractions, value=fractions[1],
+                                  format_func=lambda f: f"{f:.0%}")  # fmt: skip
+        greedy_max = float(row[f"greedy_{b_frac:.2f}"])
+        default_a = math.floor(greedy_max * 100) / 100  # arrondi vers le bas : reste atteignable
+        a_label = "Cible a (A400 visé)"
+    a_target = st.slider(a_label, 0.0, 1.0, value=default_a, step=0.01)
     n = st.slider("Nombre de propositions", 1, 5, 3)
     seed = st.number_input("Graine des codes z", 0, 10_000, 0)
     go = st.button("Générer", type="primary", width="stretch")
@@ -103,19 +134,25 @@ if not reach:
     st.info("Le glouton n'atteint pas cette cible avec ce budget. Le glouton n'étant pas "
             "optimal, c'est une estimation par le bas : le modèle s'en approchera au "
             "mieux.")  # fmt: skip
-if int(row["capacity_px"]) < demo.budget_pixels(b_frac, cfg.data):
+if int(row["capacity_px"]) < (budget_px or demo.budget_pixels(b_frac, cfg.data)):
     st.warning("Budget saturé : la surface aménageable de la tuile est inférieure au budget.")
 
 # --------------------------------------------------------------------------- scénario
 if go:
     with st.spinner("Génération et calcul des indicateurs exacts (Dijkstra)…"):
         scenario = demo.run_scenario(cfg, run, str(row["pair_file"]), b_frac, a_target,
-                                     n=int(n), seed=int(seed))  # fmt: skip
+                                     n=int(n), seed=int(seed), budget_px=budget_px,
+                                     real_park=REAL)  # fmt: skip
     st.pyplot(demo.plot_scenario(scenario), width="stretch")
+    empty = [o.name for o in scenario.options if "proposition" in o.name and not o.mask.any()]
+    if empty:
+        st.warning(f"{len(empty)} proposition(s) vide(s) : le modèle n'ajoute rien sur cette "
+                   "tuile. C'est une limite connue (environ 30 % des cas sur le test réel, "
+                   "surtout quand le parc dessert peu de nouvelles habitations).")  # fmt: skip
     table = demo.scenario_table(scenario)
     st.dataframe(
         table.style.format({"A400": "{:.1%}", "ΔA400": "{:+.1%}", "E": "{:.2f}", "V": "{:.1%}",
-                            "surface ajoutée (m²)": "{:,.0f}", "|â − a|": "{:.3f}"}),
+                            "surface ajoutée (m²)": "{:,.0f}", "|â − a|": "{:.3f}"}, na_rep="—"),
         width="stretch", hide_index=True,
     )  # fmt: skip
     div = demo.diversity(scenario)
@@ -124,6 +161,6 @@ if go:
                "toujours avec A400 : une équité élevée peut signifier que tout le monde est "
                "aussi mal desservi.")  # fmt: skip
     st.download_button("Télécharger le tableau (CSV)", table.to_csv(index=False).encode("utf-8"),
-                       file_name=f"{tile_id}_b{b_frac:.2f}_a{a_target:.2f}.csv")  # fmt: skip
+                       file_name=f"{tile_id}_b{b_frac:.3f}_a{a_target:.2f}.csv")  # fmt: skip
 else:
     st.write("Choisissez une tuile, un budget et une cible, puis cliquez sur **Générer**.")

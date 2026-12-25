@@ -188,9 +188,9 @@ def train(overrides: Overrides = None) -> None:
 def evaluate(
     overrides: Overrides = None,
     runs: Annotated[str, typer.Option(help="Motif des exécutions (dossiers d'experiments).")] = "*",
-    splits: Annotated[str, typer.Option(help="Splits évalués, séparés par des virgules.")] = (
-        "test_synth,test"
-    ),
+    splits: Annotated[
+        str, typer.Option(help="Splits évalués, séparés par des virgules (défaut : corpus).")
+    ] = "",
     workers: Annotated[int | None, typer.Option(help="Processus parallèles.")] = None,
     device: Annotated[str | None, typer.Option(help="cpu ou cuda (défaut : auto).")] = None,
 ) -> None:
@@ -200,7 +200,7 @@ def evaluate(
     cfg = _config(overrides)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     out = run_evaluate(
-        cfg, runs, [s.strip() for s in splits.split(",") if s.strip()], workers, device
+        cfg, runs, [s.strip() for s in splits.split(",") if s.strip()] or None, workers, device
     )
     typer.echo(f"✓ évaluation : {out / 'report.md'}")
 
@@ -209,7 +209,7 @@ def evaluate(
 def timing(
     overrides: Overrides = None,
     run: Annotated[str | None, typer.Option(help="Exécution (défaut : C complet).")] = None,
-    split: Annotated[str, typer.Option(help="Split des problèmes.")] = "test_synth",
+    split: Annotated[str, typer.Option(help="Split des problèmes (défaut : corpus).")] = "",
     n_problems: Annotated[int, typer.Option(help="Nombre de problèmes tirés.")] = 60,
     n: Annotated[int, typer.Option(help="Propositions / solutions par problème.")] = 3,
     device: Annotated[str, typer.Option(help="cpu ou cuda.")] = "cpu",
@@ -220,9 +220,11 @@ def timing(
     import pandas as pd
 
     from happycity import demo as d
+    from happycity.evaluation.pipeline import default_splits
     from happycity.evaluation.timing import summarize, time_problems
 
     cfg = _config(overrides)
+    split = split or ("test" if default_splits(cfg)[0] != "test_synth" else "test_synth")
     runs = d.available_runs(cfg)
     chosen = next((r for r in runs if r.name == run), None) if run else d.default_run(runs)
     if chosen is None:
@@ -244,7 +246,7 @@ def timing(
 @app.command("response-curve")
 def response_curve(
     overrides: Overrides = None,
-    n_tiles: Annotated[int, typer.Option(help="Tuiles du test synthétique.")] = 40,
+    n_tiles: Annotated[int, typer.Option(help="Tuiles du split de test.")] = 40,
     budget: Annotated[float, typer.Option(help="Budget b fixé.")] = 0.03,
     v1_dir: Annotated[str, typer.Option(help="Modèles v1 à comparer (vide : aucun).")] = (
         "experiments_v1"
@@ -265,13 +267,21 @@ def response_curve(
     out = Path(cfg.paths.experiments_dir) / "evaluation"
     problems = pd.read_parquet(out / "problems.parquet")
     runs = [r for r in discover_runs(Path(cfg.paths.experiments_dir)) if r.ablation == "full"]
-    v1 = Path(v1_dir) if v1_dir else None
+    from happycity.evaluation.pipeline import real_parks
+
+    v1 = Path(v1_dir) if v1_dir and not real_parks(cfg) else None  # v1 : ancien corpus seulement
     if v1 is not None and v1.exists():
         from dataclasses import replace
 
         runs += [replace(r, name="v1-" + r.name) for r in discover_runs(v1)
                  if r.name == "C-full-s42"]  # fmt: skip
-    curve = sweep(cfg, problems, runs, b_frac=budget, n_tiles=n_tiles, device=device)
+    if real_parks(cfg):  # budget = surface du parc caché, propre à chaque tuile
+        curve = sweep(cfg, problems, runs, split="test", b_frac=None, n_tiles=n_tiles,
+                      device=device)  # fmt: skip
+        where = "(test Rabat-Salé-Témara), budget du parc caché"
+    else:
+        curve = sweep(cfg, problems, runs, b_frac=budget, n_tiles=n_tiles, device=device)
+        where = "du test synthétique, budget fixé"
     curve.to_parquet(out / "response_curve.parquet")
     labels = {
         "A (v2)": "A-full-",
@@ -280,17 +290,25 @@ def response_curve(
         "C v1 (avant correction)": "v1-C-full-",
         "glouton ciblé": "glouton ciblé",
     }
-    plot_response_curve(curve, out / "figures" / "response_curve.png", labels)
+    if real_parks(cfg):
+        labels = {"A": "A-full-", "B": "B-full-", "C": "C-full-", "glouton ciblé": "glouton ciblé"}
+    path = out / "figures" / "response_curve.png"
+    if real_parks(cfg):  # courbes plates : légende en haut
+        plot_response_curve(curve, path, labels, where, "upper left")
+    else:
+        plot_response_curve(curve, path, labels, where)
     typer.echo(f"✓ courbe : {out / 'figures' / 'response_curve.png'}")
 
 
 @app.command()
 def demo(
     overrides: Overrides = None,
-    tile: Annotated[str, typer.Option(help="Tuile, par ex. gueliz_11 ou synth_00545.")] = (
-        "gueliz_11"
-    ),
-    budget: Annotated[float, typer.Option(help="Budget b (fraction de la tuile).")] = 0.02,
+    tile: Annotated[
+        str, typer.Option(help="Tuile, par ex. gueliz_11, synth_00545 ou rabat-000_11_p66.")
+    ] = "",
+    budget: Annotated[
+        float | None, typer.Option(help="Budget b (défaut : 2 %, ou surface du parc caché).")
+    ] = None,
     target: Annotated[
         float | None, typer.Option(help="Cible a (défaut : A400 du glouton).")
     ] = None,
@@ -321,15 +339,24 @@ def demo(
             "Aucun modèle entraîné trouvé dans experiments/.", fg=typer.colors.RED, err=True
         )
         raise typer.Exit(code=1)
+    real = d.real_parks(cfg)
     tiles = d.available_tiles(cfg).set_index("tile_id")
+    tile = tile or (d.DEMO_TILE if real else "gueliz_11")
     if tile not in tiles.index:
         typer.secho(f"Tuile inconnue : {tile}", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=2)
     row = tiles.loc[tile].to_dict()
-    a = float(target) if target is not None else float(row[f"greedy_{budget:.2f}"])
-    scenario = d.run_scenario(cfg, chosen, str(row["pair_file"]), budget, a, n=n, seed=seed)
+    if real and budget is None:  # budget = surface du parc caché, cible = A400 avec ce parc
+        budget, budget_px = float(row["park_b"]), int(row["park_px"])
+        a = float(target) if target is not None else float(row["park_a"])
+    else:
+        budget, budget_px = (0.02 if budget is None else budget), None
+        default = row.get(f"greedy_{budget:.2f}", row.get("greedy_park", 0.0))
+        a = float(target) if target is not None else float(default or 0.0)
+    scenario = d.run_scenario(cfg, chosen, str(row["pair_file"]), budget, a, n=n, seed=seed,
+                              budget_px=budget_px, real_park=budget_px is not None)  # fmt: skip
     out = Path(cfg.paths.experiments_dir) / "demo"
-    stem = f"{tile}_b{budget:.2f}_a{a:.2f}_{chosen.name}"
+    stem = f"{tile}_b{budget:.3f}_a{a:.2f}_{chosen.name}"
     d.plot_scenario(scenario, out / f"{stem}.png")
     table = d.scenario_table(scenario)
     table.to_csv(out / f"{stem}.csv", index=False)

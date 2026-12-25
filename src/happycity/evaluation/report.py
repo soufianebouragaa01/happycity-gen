@@ -8,6 +8,8 @@ Règles de présentation (cahier des charges) :
   non atteignables, et au global ;
 * les variantes à plusieurs graines sont résumées par moyenne ± écart-type **entre graines**
   (chaque graine étant d'abord moyennée sur les problèmes) ;
+* une proposition **vide** est valide mais n'ajoute rien : sa part est rapportée à côté des
+  scores (colonne « vide »), pour qu'un modèle qui ne dessine rien ne passe pas pour bon ;
 * ces indicateurs mesurent l'accessibilité piétonne à 400 m et la couverture végétale, pas le
   bonheur des habitants.
 """
@@ -17,14 +19,17 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-METRICS = ["abs_err", "A400", "dA400", "E", "V", "valid", "diversity", "fill", "infer_ms"]
-BASELINE_ORDER = ["aléatoire", "glouton", "glouton ciblé"]
+METRICS = ["abs_err", "A400", "dA400", "E", "V", "valid", "empty", "diversity", "fill",
+           "infer_ms"]  # fmt: skip
+BASELINE_ORDER = ["parc réel", "aléatoire", "glouton", "glouton ciblé"]
 COLUMNS = [  # (colonne, titre, en pourcentage)
     ("A400", "A400 après", True),
     ("dA400", "ΔA400", True),
     ("E", "E après", False),
     ("V", "V après", True),
     ("valid", "valide", True),
+    ("empty", "vide", True),
+    ("fill", "budget utilisé", True),
     ("diversity", "diversité", False),
 ]
 
@@ -44,6 +49,8 @@ def label_of(row: pd.Series) -> str:
 def problem_level(table: pd.DataFrame) -> pd.DataFrame:
     """Moyenne sur les propositions : une ligne par (problème, méthode, sortie)."""
     t = table.assign(label=table.apply(label_of, axis=1), E_defined=table["E"].notna())
+    if "empty" not in t:  # table d'une version antérieure
+        t["empty"] = t["n_px"] == 0 if "n_px" in t else False
     keys = ["split", "problem_id", "target_type", "atteignable_glouton", "b_frac", "a_target",
             "label",
             "method", "family", "seed", "output", "deployed"]  # fmt: skip
@@ -138,10 +145,24 @@ def projection_effect(pl: pd.DataFrame, split: str) -> pd.DataFrame:
     return g.reset_index().rename(columns={"label": "méthode"})
 
 
+BUDGET_BINS = [0.0, 0.005, 0.01, 0.02, 1.0]
+BUDGET_LABELS = ["b < 0,5 %", "0,5–1 %", "1–2 %", "b ≥ 2 %"]
+
+
+def budget_class(b_frac: pd.Series) -> pd.Series:
+    """Budget tel quel s'il prend peu de valeurs (grille fixe), sinon par classes."""
+    if b_frac.nunique() <= 8:
+        return b_frac
+    return pd.cut(b_frac, BUDGET_BINS, labels=BUDGET_LABELS, include_lowest=True)
+
+
 def by_budget(pl: pd.DataFrame, split: str, labels: list[str]) -> pd.DataFrame:
     """|â − a| et A400 par budget, pour quelques méthodes (sorties retenues)."""
     d = pl[(pl["split"] == split) & pl["deployed"] & pl["label"].isin(labels)]
-    g = d.groupby(["b_frac", "label"])[["abs_err", "A400"]].mean().unstack("label")
-    g = pd.DataFrame(g)
+    d = d.assign(budget=budget_class(d["b_frac"]))
+    g = d.groupby(["budget", "label"], observed=True)[["abs_err", "A400"]].mean()
+    g = pd.DataFrame(g.unstack("label"))
     g.columns = pd.Index([f"{c[0]} – {c[1]}" for c in list(g.columns)])
-    return g.reset_index()
+    n = d[d["label"] == labels[0]].groupby("budget", observed=True)["problem_id"].nunique()
+    g.insert(0, "problèmes", n)
+    return g.reset_index().rename(columns={"budget": "b_frac"})

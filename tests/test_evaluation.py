@@ -100,3 +100,34 @@ def test_condition_response_slopes() -> None:
     table = condition.summary(probe).set_index("méthode")
     assert table.loc["C", "sans réaction (pente < 0,1)"] == "0%"
     assert table.loc["A", "sans réaction (pente < 0,1)"] == "100%"
+
+
+def test_empty_proposals_are_reported() -> None:
+    """Une proposition vide reste « valide » mais apparaît dans la colonne « vide »."""
+    table = _fake([("A-full-s42", 42, "oui", 0.10), ("C-full-s42", 42, "oui", 0.10)])
+    table["n_px"] = [0, 12]
+    s = report.summary(report.problem_level(table), "test_synth").set_index("méthode")
+    assert s.loc["A", "valide"] == "100.0 %"
+    assert s.loc["A", "vide"] == "100.0 %"
+    assert s.loc["C", "vide"] == "0.0 %"
+
+
+def test_continuous_budget_is_binned() -> None:
+    fixed = pd.Series([0.01, 0.02, 0.03, 0.05])
+    assert report.budget_class(fixed).tolist() == fixed.tolist()
+    continuous = pd.Series(np.linspace(0.001, 0.04, 20))
+    classes = report.budget_class(continuous).astype(str)
+    assert set(classes) == set(report.BUDGET_LABELS)
+
+
+def test_real_parks_corpus_splits() -> None:
+    from happycity.config import load_config
+    from happycity.evaluation.pipeline import default_splits, real_parks, split_titles
+
+    maroc = load_config(["data=maroc", "paths=maroc"])
+    assert real_parks(maroc)
+    assert default_splits(maroc) == ["val", "test"]
+    assert "Rabat" in split_titles(maroc)["test"]
+    old = load_config([])
+    assert not real_parks(old)
+    assert default_splits(old) == ["test_synth", "test"]

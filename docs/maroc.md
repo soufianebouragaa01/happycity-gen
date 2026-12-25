@@ -148,3 +148,39 @@ surtout à El Jadida. Ils sont exclus des espaces verts (`green.exclude_tags`).
   doit exiger un gain d'accès pour des habitations.
 
 ![Exemples de zones](figures/maroc_zones.png)
+
+## Étape 5 : évaluation (22/12/2026)
+
+Commandes : `happycity evaluate data=maroc paths=maroc train=maroc`, puis `response-curve` et
+`timing` avec les mêmes options. Résultats dans `experiments_maroc/evaluation/`
+(`report.md`, `figures/`). Splits : val (Agadir) et test (Rabat-Salé-Témara), 732 problèmes
+(254 cibles « parc réel », 478 cibles volontairement inatteignables). Métriques exactes.
+
+Test Rabat-Salé-Témara, cibles « parc réel » (3 graines, moyenne) :
+
+| méthode | \|â−a\| | vide | \|â−a\| hors vides | A400 après |
+|---|---|---|---|---|
+| parc réel (référence) | 0,000 | 0 % | 0,000 | 70,8 % |
+| C | 0,034 | 30 % | 0,018 | 68,3 % |
+| glouton ciblé | 0,055 | 0 % | 0,055 | 76,3 % |
+| aléatoire (même budget) | 0,069 | 0 % | 0,069 | 71,8 % |
+| B | 0,093 | 64 % | 0,052 | 62,9 % |
+| A | 0,110 | 75 % | 0,052 | 60,6 % |
+| C sans projection | 0,131 | 100 % | — | 57,7 % |
+
+Constats, à présenter tels quels :
+
+* **seule la projection permet d'apprendre sur des données réelles** : sans elle (A, B,
+  ablation « sans projection »), le modèle finit souvent par ne rien dessiner ;
+* C replace le parc avec un A400 proche du vrai parc (écart 0,018 quand il propose
+  quelque chose), mieux que le glouton ciblé et l'aléatoire ;
+* mais C **s'abstient dans 30 % des cas** (surtout quand le parc ne dessert que peu de
+  nouvelles habitations) : une proposition vide est valide mais inutile, d'où la colonne
+  « vide » ;
+* **la cible a n'est pas suivie** : la courbe de réponse est plate pour A, B et C (A400
+  identique de a = avant à a = glouton). Sur ce corpus, a est presque déterminé par la tuile
+  et la surface b du parc ; le modèle apprend à replacer le parc, pas à viser un A400 ;
+* les ablations attention / diversité / modulation changent peu (±0,005) ;
+* temps (CPU, 60 problèmes) : générateur 33 ms pour 3 propositions, glouton ciblé 37 ms.
+
+Ces indicateurs mesurent l'accès piéton, pas le bien-être.

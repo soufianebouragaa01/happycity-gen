@@ -10,6 +10,10 @@ Un scénario = (tuile, budget b, cible a) :
 * la référence **glouton ciblé** (non générative, reçoit aussi a) ;
 * pour chacune : A400, ΔA400, E (toujours avec A400), V, surface ajoutée, validité, |â − a|.
 
+Corpus réel « Maroc » (vrais parcs) : chaque tuile est une ville réelle dont un parc existant a
+été caché. Par défaut, b = surface de ce parc et a = A400 obtenu avec lui ; le parc réel est
+alors ajouté au tableau comme référence.
+
 Les indicateurs mesurent l'accès piéton à 400 m et la végétation. Ils ne mesurent pas le
 bien-être des habitants.
 """
@@ -28,11 +32,14 @@ from omegaconf import DictConfig
 from happycity.baselines import greedy_placement, targeted_greedy_placement
 from happycity.data.access_context import metric_params
 from happycity.data.pairs import budget_pixels, make_problem
-from happycity.data.pipeline import context_dir, tiles_dir
+from happycity.data.pipeline import context_dir, load_pair_masks, tiles_dir
 from happycity.data.raster import TileRaster
+from happycity.evaluation.pipeline import real_parks as real_parks
 from happycity.evaluation.runner import WALK_CHANNEL, RunInfo, _inputs, discover_runs
 from happycity.metrics import TileAccessContext, TileScores, evaluate_tile
 from happycity.projection import Validity, validity
+
+DEMO_TILE = "rabat-000_11_p66"  # tuile de démonstration du corpus Maroc (cf. évaluation)
 
 DISCLAIMER = (
     "Scénarios exploratoires : les indicateurs mesurent l'accès piéton à 400 m (distance "
@@ -49,6 +56,9 @@ def available_tiles(cfg: DictConfig, splits: list[str] | None = None) -> pd.Data
 
     Colonnes : identifiant, fichier, split, source, quartier, A400/V/E avant, capacité
     aménageable (px) et A400 atteint par le glouton pour chaque budget (``greedy_<b>``).
+    Corpus « vrais parcs » : à la place de ``greedy_<b>``, le parc caché (``park_name``,
+    ``park_m2``, ``park_b``, ``park_px``, ``park_a`` = A400 avec le parc) et ``greedy_park``
+    (glouton avec le même budget).
     """
     processed = Path(cfg.paths.processed_dir)
     base = pd.read_parquet(processed / "baselines.parquet")
@@ -59,11 +69,21 @@ def available_tiles(cfg: DictConfig, splits: list[str] | None = None) -> pd.Data
         ["tile_id", "split", "source", "zone", "A400_before", "V_before", "E_before",
          "capacity_px"]
     ].copy()  # fmt: skip
-    greedy = base.pivot_table(index="tile_id", columns="b_frac", values="greedy_A400")
-    greedy.columns = pd.Index([f"greedy_{float(c):.2f}" for c in greedy.columns])
     files = pairs.drop_duplicates("tile_id").set_index("tile_id")["pair_file"]
     tiles["pair_file"] = tiles["tile_id"].map(files)
-    tiles = tiles.join(greedy, on="tile_id")
+    if real_parks(cfg):
+        park = pd.read_parquet(processed / "pairs.parquet")
+        park = park[park["excluded"] == ""].set_index("tile_id")
+        tiles["park_name"] = tiles["tile_id"].map(park["park_name"]).fillna("parc sans nom")
+        for col, src in (("park_m2", "park_m2"), ("park_b", "b_frac"), ("park_px", "budget_px"),
+                         ("park_a", "a_target")):  # fmt: skip
+            tiles[col] = tiles["tile_id"].map(park[src])
+        tiles["greedy_park"] = tiles["tile_id"].map(base.set_index("tile_id")["greedy_A400"])
+        tiles = tiles.dropna(subset=["park_px"])
+    else:
+        greedy = base.pivot_table(index="tile_id", columns="b_frac", values="greedy_A400")
+        greedy.columns = pd.Index([f"greedy_{float(c):.2f}" for c in greedy.columns])
+        tiles = tiles.join(greedy, on="tile_id")
     order = {"test": 0, "val": 1, "train": 2, "test_synth": 3, "val_synth": 4}
     tiles["_o"] = tiles["split"].map(order).fillna(9)
     return tiles.dropna(subset=["pair_file"]).sort_values(["_o", "tile_id"]).drop(columns="_o")
@@ -140,14 +160,20 @@ def run_scenario(
     n: int = 3,
     seed: int = 0,
     device: str = "cpu",
+    budget_px: int | None = None,
+    real_park: bool = False,
 ) -> Scenario:
-    """Génère ``n`` propositions et la référence glouton ciblé, chiffrées exactement."""
+    """Génère ``n`` propositions et la référence glouton ciblé, chiffrées exactement.
+
+    ``budget_px`` impose le budget en pixels (sinon déduit de ``b_frac``). ``real_park`` :
+    ajoute le parc réel caché de la tuile comme référence (corpus « vrais parcs »).
+    """
     from happycity.models.inference import propose
 
     params = metric_params(cfg.data)
     tile = TileRaster.load(tiles_dir(cfg) / pair_file)
     ctx = TileAccessContext.load(context_dir(cfg) / pair_file)
-    budget = budget_pixels(float(b_frac), cfg.data)
+    budget = int(budget_px) if budget_px is not None else budget_pixels(float(b_frac), cfg.data)
     x = _inputs(tile)
     allowed, walk = x[-1] > 0.5, x[WALK_CHANNEL] > 0.5
     problem = make_problem(tile, ctx, params)
@@ -165,6 +191,11 @@ def run_scenario(
             f"{run.name} · proposition {k}", mask, evaluate_tile(ctx, mask, params=params),
             validity(mask, allowed, walk, budget),
         ))  # fmt: skip
+    if real_park:
+        park = load_pair_masks(cfg, pair_file)[0]
+        scenario.options.append(Option("parc réel (caché)", park,
+                                       evaluate_tile(ctx, park, params=params),
+                                       validity(park, allowed, walk, budget)))  # fmt: skip
     ref = targeted_greedy_placement(problem, budget, float(a_target)).mask
     scenario.options.append(Option("glouton ciblé (référence)", ref,
                                    evaluate_tile(ctx, ref, params=params),
@@ -223,12 +254,12 @@ def plot_scenario(scenario: Scenario, path: Path | None = None) -> Any:
     b = scenario.before
     reach = "oui" if scenario.reachable else "non"
     fig.suptitle(
-        f"{scenario.tile.spec.tile_id} · budget {scenario.b_frac:.0%} ({scenario.budget_px} px) · "
+        f"{scenario.tile.spec.tile_id} · budget {scenario.b_frac:.1%} ({scenario.budget_px} px) · "
         f"cible a = {scenario.a_target:.0%} · avant : A400 {b.A400:.0%} · glouton : "
         f"{scenario.greedy_max:.0%} (cible atteignable par le glouton : {reach})",
         fontsize=9.5,
     )
-    fig.tight_layout()
+    fig.tight_layout(rect=(0, 0, 1, 0.9))  # place pour le titre général
     if path is not None:
         path.parent.mkdir(parents=True, exist_ok=True)
         fig.savefig(path, dpi=120)

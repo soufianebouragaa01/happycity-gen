@@ -28,7 +28,9 @@ def _style(ax: Any) -> None:
     ax.set_axisbelow(True)
 
 
-def plot_abs_error(pl: pd.DataFrame, splits: list[str], path: Path) -> None:
+def plot_abs_error(
+    pl: pd.DataFrame, splits: list[str], path: Path, titles: dict[str, str] | None = None
+) -> None:
     """|â − a| par méthode et type de cible ; barres d'erreur = écart-type entre graines."""
     fig, axes = plt.subplots(1, len(splits), figsize=(6.2 * len(splits), 4.6), squeeze=False,
                              facecolor=SURFACE)  # fmt: skip
@@ -56,7 +58,8 @@ def plot_abs_error(pl: pd.DataFrame, splits: list[str], path: Path) -> None:
         ax.invert_yaxis()
         _style(ax)
         ax.set_xlabel("|â − a| (A400 exact, Dijkstra)", color=MUTED, fontsize=9)
-        title = "test réel (Guéliz)" if split == "test" else "test synthétique"
+        default = "test réel (Guéliz)" if split == "test" else "test synthétique"
+        title = (titles or {}).get(split, default)
         ax.set_title(title, color=TEXT, fontsize=11, loc="left")
     axes[0][0].legend(frameon=False, fontsize=9, loc="lower right", title="cible (glouton)",
                       title_fontsize=8)  # fmt: skip

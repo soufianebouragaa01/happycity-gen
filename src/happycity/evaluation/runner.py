@@ -13,6 +13,9 @@ Deux temps :
 Sortie « retenue » d'un modèle : projetée si la variante utilise la projection (C), brute
 sinon (A, B, ablation ``no_projection``). La sortie projetée de A et B est aussi mesurée,
 pour isoler l'apport de la projection.
+
+Corpus « vrais parcs » (``data.pairs.target_source = real_parks``) : le parc réel caché est
+aussi mesuré comme une référence (« parc réel »), sur les problèmes a posteriori.
 """
 
 from __future__ import annotations
@@ -33,7 +36,7 @@ from happycity.baselines import greedy_placement, random_placement, targeted_gre
 from happycity.data.access_context import metric_params
 from happycity.data.dataset import tile_inputs, to_uint8
 from happycity.data.pairs import make_problem, stable_seed
-from happycity.data.pipeline import _pool_map, context_dir, tiles_dir
+from happycity.data.pipeline import _pool_map, context_dir, load_pair_masks, tiles_dir
 from happycity.data.raster import TileRaster
 from happycity.metrics import TileAccessContext, evaluate_tile
 from happycity.projection import validity
@@ -41,6 +44,7 @@ from happycity.projection import validity
 log = logging.getLogger(__name__)
 
 WALK_CHANNEL = 2
+REAL_PARK = "parc réel"
 
 
 @dataclass(frozen=True)
@@ -172,6 +176,8 @@ def _evaluate_tile(job: EvalJob) -> list[dict[str, Any]]:
             "glouton": [greedy_placement(placement, budget).mask],
             "aléatoire": [random_placement(placement, budget, r).mask for r in rngs],
         }
+    real_parks = str(cfg.data.pairs.get("target_source", "greedy")) == "real_parks"
+    real_mask = load_pair_masks(cfg, pair_file)[0] if real_parks else None
     groups: dict[tuple[str, str, str], list[tuple[dict[str, Any], np.ndarray]]] = defaultdict(list)
     for p in problems:
         budget = int(p["budget_px"])
@@ -179,6 +185,8 @@ def _evaluate_tile(job: EvalJob) -> list[dict[str, Any]]:
                 "output": "valide", "deployed": True, "infer_ms": np.nan}  # fmt: skip
         targeted = targeted_greedy_placement(placement, budget, float(p["a_target"]))
         masks = {**by_budget[budget], "glouton ciblé": [targeted.mask]}
+        if real_mask is not None and p["target_type"] == "a posteriori":
+            masks[REAL_PARK] = [real_mask]
         for method, ms in masks.items():
             for k, m in enumerate(ms):
                 entry = {**base, "problem_id": p["problem_id"], "method": method, "proposal": k}
@@ -220,4 +228,5 @@ def evaluate(
     table = pd.DataFrame(rows).merge(problems, on="problem_id", how="left", validate="many_to_one")
     table["dA400"] = table["A400"] - table["A400_before"]
     table["abs_err"] = (table["A400"] - table["a_target"]).abs()
+    table["empty"] = table["n_px"] == 0  # proposition vide : valide, mais n'ajoute rien
     return table

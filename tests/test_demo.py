@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 import sys
 from pathlib import Path
+from typing import Any
 
 import matplotlib
 import numpy as np
@@ -121,3 +122,36 @@ def test_app_uses_only_the_shared_module() -> None:
             imported |= {a.name for a in node.names}
     ours = {m for m in imported if m.startswith("happycity")}
     assert ours == {"happycity.demo", "happycity.config.load_config"}
+
+
+MAROC = ["data=maroc", "paths=maroc", "train=maroc"]
+
+
+def _maroc_ready() -> bool:
+    from pathlib import Path
+
+    return Path("data/maroc/processed/pairs.parquet").exists() and any(
+        Path("experiments_maroc").glob("seed*/C-full-*/checkpoints/best.pt")
+    )
+
+
+@pytest.mark.skipif(not _maroc_ready(), reason="corpus Maroc ou modèles absents")
+def test_real_parks_demo() -> None:
+    """Corpus Maroc : budget = parc caché, et le parc réel figure comme référence."""
+    from happycity import demo as d
+    from happycity.config import load_config
+
+    cfg = load_config(MAROC)
+    tiles = d.available_tiles(cfg).set_index("tile_id")
+    assert set(tiles["split"]) == {"train", "val", "test"}
+    row: dict[Any, Any] = tiles.loc[d.DEMO_TILE].to_dict()
+    run = d.default_run(d.available_runs(cfg))
+    assert run is not None
+    s = d.run_scenario(cfg, run, str(row["pair_file"]), float(row["park_b"]),
+                       float(row["park_a"]), n=2, budget_px=int(row["park_px"]),
+                       real_park=True)  # fmt: skip
+    names = [o.name for o in s.options]
+    assert "parc réel (caché)" in names
+    park = next(o for o in s.options if o.name == "parc réel (caché)")
+    assert abs(park.scores.A400 - float(row["park_a"])) < 1e-9  # le parc réel atteint sa cible
+    assert all(o.validity.valid for o in s.options)

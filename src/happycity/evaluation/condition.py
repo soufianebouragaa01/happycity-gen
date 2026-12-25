@@ -16,7 +16,7 @@ ajouts sont des parcelles entières, ce qui limite sa pente.
 from __future__ import annotations
 
 import logging
-from typing import Any
+from typing import Any, Literal
 
 import numpy as np
 import pandas as pd
@@ -133,7 +133,7 @@ def response_curve(
     runs: list[RunInfo],
     *,
     split: str = "test_synth",
-    b_frac: float = 0.03,
+    b_frac: float | None = 0.03,
     n_tiles: int = 40,
     levels: tuple[float, ...] = CURVE_LEVELS,
     device: str = "cpu",
@@ -143,12 +143,17 @@ def response_curve(
     Pour chaque tuile, la cible va de l'A400 actuel (niveau 0) à l'A400 du glouton
     (niveau 1). Seule a change : même tuile, même budget, mêmes codes z. On ne garde que
     les tuiles où cet écart vaut au moins ``MIN_GAP``. Une ligne par (méthode, tuile, niveau).
+    ``b_frac=None`` : chaque tuile garde son propre budget (corpus « vrais parcs », où b est
+    la surface du parc caché).
     """
     from happycity.models.inference import load_checkpoint, propose
 
     params = metric_params(cfg.data)
     cases = (
-        problems[(problems["split"] == split) & np.isclose(problems["b_frac"], b_frac)]
+        problems[
+            (problems["split"] == split)
+            & (np.isclose(problems["b_frac"], b_frac) if b_frac is not None else True)
+        ]
         .drop_duplicates("tile_id")
         .loc[lambda d: d["greedy_A400"] - d["A400_before"] >= MIN_GAP]
         .sort_values("tile_id")
@@ -191,7 +196,13 @@ def response_curve(
     return pd.DataFrame(rows)
 
 
-def plot_response_curve(curve: pd.DataFrame, path: Any, labels: dict[str, str]) -> None:
+def plot_response_curve(
+    curve: pd.DataFrame,
+    path: Any,
+    labels: dict[str, str],
+    where: str = "du test synthétique, budget fixé",
+    legend_loc: Literal["lower right", "upper left"] = "lower right",
+) -> None:
     """A400 obtenu moyen en fonction de la cible a moyenne, par niveau (± écart-type entre graines).
 
     ``labels`` associe un nom de courbe à un motif de méthode (``"C v2": "C-full-"``).
@@ -220,10 +231,9 @@ def plot_response_curve(curve: pd.DataFrame, path: Any, labels: dict[str, str]) 
     ax.set_xlabel("cible a demandée (moyenne par niveau)")
     ax.set_ylabel("A400 obtenu, métrique exacte (moyenne)")
     n_tiles = curve["tile_id"].nunique()
-    ax.set_title(f"Réponse à la cible a : {n_tiles} tuiles du test synthétique, budget fixé",
-                 fontsize=10)  # fmt: skip
+    ax.set_title(f"Réponse à la cible a : {n_tiles} tuiles {where}", fontsize=10)
     ax.grid(alpha=0.3)
-    ax.legend(fontsize=8.5, loc="lower right")
+    ax.legend(fontsize=8.5, loc=legend_loc)
     fig.tight_layout()
     fig.savefig(path, dpi=170)
     plt.close(fig)
