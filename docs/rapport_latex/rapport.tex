@@ -1,0 +1,873 @@
+% Rapport de projet HappyCity Gen (modèle EMSI).
+% Compilation : pdfLaTeX, XeLaTeX ou LuaLaTeX (Overleaf : n'importe lequel), deux passes.
+\documentclass[12pt,a4paper,openany]{report}
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+  \usepackage{newtxtext,newtxmath}
+  \usepackage{newunicodechar}
+  \newunicodechar{→}{\ensuremath{\rightarrow}}
+  \newunicodechar{±}{\ensuremath{\pm}}
+  \newunicodechar{×}{\ensuremath{\times}}
+  \newunicodechar{≈}{\ensuremath{\approx}}
+  \newunicodechar{≤}{\ensuremath{\leq}}
+  \newunicodechar{≥}{\ensuremath{\geq}}
+  \newunicodechar{−}{\ensuremath{-}}
+  \newunicodechar{·}{\ensuremath{\cdot}}
+  \newunicodechar{²}{\textsuperscript{2}}
+  \newunicodechar{‖}{\ensuremath{\Vert}}
+  \newunicodechar{Π}{\ensuremath{\Pi}}
+  \newunicodechar{Σ}{\ensuremath{\Sigma}}
+  \newunicodechar{ε}{\ensuremath{\varepsilon}}
+  \newunicodechar{Ŷ}{\ensuremath{\hat{Y}}}
+\else
+  \usepackage{fontspec}
+  \setmainfont{TeX Gyre Termes}
+  \setsansfont{TeX Gyre Heros}
+\fi
+\usepackage[french]{babel}
+\usepackage[a4paper,top=2.5cm,bottom=2.5cm,left=2.5cm,right=2cm,footskip=1.2cm]{geometry}
+\usepackage{setspace}\onehalfspacing
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx,float,array,longtable}
+\usepackage[table]{xcolor}
+\usepackage{titlesec,fancyhdr,enumitem}
+\usepackage[font={small,bf,sf},labelsep=colon,skip=6pt]{caption}
+\usepackage{tocloft}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{vertemsi}{HTML}{6AA84F}
+\definecolor{vertchap}{HTML}{008000}
+\definecolor{entete}{HTML}{E2EFDA}
+\definecolor{bleupage}{HTML}{4472C4}
+\definecolor{gristexte}{HTML}{404040}
+\graphicspath{{figures/}}
+\setlist{itemsep=2pt,topsep=4pt}
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}
+
+% Noms en français conformes au modèle
+\addto\captionsfrench{%
+  \renewcommand{\tablename}{Tableau}%
+  \renewcommand{\listtablename}{Liste des tableaux}%
+  \renewcommand{\listfigurename}{Liste des figures}%
+  \renewcommand{\contentsname}{Table des matières}%
+  \renewcommand{\bibname}{Références}%
+  \renewcommand{\appendixname}{Annexe}}
+
+% Entrées des listes : « Figure 1.1 : … »
+\renewcommand{\cftfigpresnum}{Figure~}\renewcommand{\cftfigaftersnum}{~:}
+\setlength{\cftfignumwidth}{6.2em}
+\renewcommand{\cfttabpresnum}{Tableau~}\renewcommand{\cfttabaftersnum}{~:}
+\setlength{\cfttabnumwidth}{6.8em}
+\renewcommand{\cftchappresnum}{Chapitre~}\renewcommand{\cftchapaftersnum}{.}
+\setlength{\cftchapnumwidth}{6em}
+\renewcommand{\cftchapleader}{\cftdotfill{\cftdotsep}}
+
+% Page de chapitre : « Chapitre x : » puis le titre entre deux lignes vertes
+\titleformat{\chapter}[display]{\normalfont\bfseries}
+  {\vspace*{3cm}\mdseries\LARGE\chaptertitlename~\thechapter~:}{1.5cm}
+  {{\color{vertchap}\titlerule[1.5pt]}\vspace{0.8em}\centering\huge}
+  [\vspace{0.6em}{\color{vertchap}\titlerule[1.5pt]}\vspace{1.5em}]
+\titleformat{name=\chapter,numberless}{\normalfont\bfseries\centering\Huge}{}{0pt}{}
+\titlespacing*{\chapter}{0pt}{0pt}{1.5cm}
+\titleformat{\section}{\normalfont\Large\bfseries}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalfont\large\bfseries}{\thesubsection}{0.6em}{}
+\titlespacing*{\subsection}{1cm}{2ex}{1ex}
+
+% Pieds de page : chiffres romains bleus (pages liminaires), puis texte + numéro
+\fancypagestyle{liminaire}{\fancyhf{}\renewcommand{\headrulewidth}{0pt}%
+  \fancyfoot[C]{\color{bleupage}\small\thepage}}
+\fancypagestyle{corps}{\fancyhf{}\renewcommand{\headrulewidth}{0pt}%
+  \fancyfoot[L]{\footnotesize Rapport de projet / HappyCity Gen}\fancyfoot[R]{\small\thepage}}
+
+\begin{document}
+
+% ---------------------------------------------------------------- page de garde
+\begin{titlepage}
+\begin{center}
+\includegraphics[width=7.4cm]{figures/emsi_logo.png}
+\end{center}
+\vspace{1.5cm}
+{\fontsize{30}{36}\selectfont\bfseries\sffamily MINI-PROJET\par}
+\vspace{0.3cm}
+\begin{center}{\Large\bfseries\sffamily Année universitaire 2026-2027}\end{center}
+\vspace{1.2cm}
+{\LARGE\bfseries Thème :\par}
+\vspace{0.4cm}
+\begin{center}
+{\Large\bfseries HappyCity Gen : génération conditionnelle d'espaces verts accessibles à Marrakech par intelligence artificielle générative\par}
+\end{center}
+\vspace{1.2cm}
+{\LARGE\bfseries\sffamily Ingénierie Informatique et Réseaux\par}
+\vspace{0.2cm}
+{\color{vertemsi}\rule{\linewidth}{2pt}}
+\vspace{1.2cm}
+
+\hspace*{2cm}\begin{minipage}{0.8\linewidth}\sffamily\large
+Réalisé par :\\[2pt]
+\textbf{Zineb Zioual}\\
+\textbf{Mohammed-Ayman Zroudi}\\
+\textbf{Soufiane Bouragaa}\\
+\textbf{Houssam Belgouzdem}\\[10pt]
+Encadré par :\\[2pt]
+\textbf{Mme Oumayma Ouedrhiri}
+\end{minipage}
+\end{titlepage}
+
+% ---------------------------------------------------------------- pages liminaires
+\pagenumbering{Roman}\pagestyle{liminaire}
+\fancypagestyle{plain}{\fancyhf{}\renewcommand{\headrulewidth}{0pt}\fancyfoot[C]{\color{bleupage}\small\thepage}}
+\clearpage\chapter*{Dédicace}
+\vspace*{2cm}
+\begin{center}
+\textit{À nos parents, pour leur soutien constant et leurs sacrifices,}
+\end{center}
+
+\begin{center}
+\textit{à nos familles et à nos amis, pour leurs encouragements,}
+\end{center}
+
+\begin{center}
+\textit{et à tous ceux qui croient qu'une ville plus verte est une ville plus juste.}
+\end{center}
+
+\clearpage\chapter*{Remerciements}
+\vspace*{2cm}
+\begin{center}
+\textit{Nous adressons nos sincères remerciements à notre encadrante, Mme Oumayma Ouedrhiri, pour sa disponibilité, ses conseils et la qualité de son accompagnement tout au long de ce projet.}
+\end{center}
+
+\begin{center}
+\textit{Nous remercions également l'ensemble du corps professoral de l'École Marocaine des Sciences de l'Ingénieur pour la formation qu'il nous a dispensée.}
+\end{center}
+
+\begin{center}
+\textit{Nos remerciements vont enfin aux membres du jury, qui nous font l'honneur d'évaluer ce travail.}
+\end{center}
+
+\clearpage\chapter*{Résumé}
+Les villes marocaines manquent d'espaces verts accessibles à pied, et leur répartition est inégale d'un quartier à l'autre. Ce projet, HappyCity Gen, développe un modèle d'intelligence artificielle générative qui propose où créer des espaces verts sur une portion de ville de 1 024 m × 1 024 m. Le modèle reçoit la carte du quartier, les parcelles aménageables, un budget de surface et un objectif d'accessibilité.
+
+Le système repose sur un réseau antagoniste génératif conditionnel (cGAN) de type pix2pix, avec un générateur U-Net et un discriminateur PatchGAN. Il est entraîné uniquement sur des \textbf{données réelles} : 356 zones de 42 villes marocaines extraites d'OpenStreetMap. Chaque exemple part d'un parc public qui existe vraiment : on le retire de la carte, et le modèle doit proposer où remettre de la verdure. Un opérateur de projection, non appris, garantit que chaque proposition respecte les règles d'urbanisme du projet. Trois indicateurs, calculés indépendamment du modèle sur le réseau piéton, mesurent le résultat : la couverture végétale (V), la part des habitations à moins de 400 m d'un espace vert (A400) et l'équité entre secteurs (E). Ces indicateurs mesurent l'accès piéton, pas le bien-être.
+
+Sur le test final (Rabat, Salé et Témara, villes jamais vues pendant l'entraînement), la variante C retrouve l'accès apporté par le vrai parc avec un écart moyen de 0,034, mieux qu'un placement aléatoire (0,069) et que le glouton ciblé (0,055). Seule la projection permet un apprentissage stable sur ces données. Deux limites sont assumées : le modèle ne propose rien dans 30 \% des cas, et il ne suit pas l'objectif d'accessibilité demandé. Une démonstration interactive permet d'explorer des scénarios.
+
+\noindent \textbf{\textit{Mots clés : }}\textit{IA générative, GAN conditionnel, U-Net, urbanisme, espaces verts, accessibilité piétonne, OpenStreetMap, Maroc.}\par\smallskip
+
+\clearpage\chapter*{Abstract}
+Moroccan cities lack green spaces that can be reached on foot, and these spaces are unevenly distributed across neighbourhoods. HappyCity Gen develops a generative artificial intelligence model that proposes where to create green spaces on a 1,024 m × 1,024 m section of a city. The model receives the neighbourhood map, the developable plots, a surface budget and an accessibility target.
+
+The system relies on a pix2pix-style conditional generative adversarial network (cGAN), with a U-Net generator and a PatchGAN discriminator. It is trained on \textbf{real data only}: 356 zones in 42 Moroccan cities extracted from OpenStreetMap. Each example starts from a public park that actually exists: the park is removed from the map, and the model must propose where to put greenery back. A projection operator, which is not learned, guarantees that every proposal follows the project's planning rules. Three indicators, computed independently of the model on the pedestrian network, measure the outcome: green cover (V), the share of homes within 400 m of a green space (A400) and equity between sectors (E). These indicators measure pedestrian access, not well-being.
+
+On the final test (Rabat, Salé and Témara, cities never seen during training), variant C recovers the access provided by the real park with a mean error of 0.034, better than random placement (0.069) and the targeted greedy method (0.055). Only the projection makes training stable on these data. Two limitations are acknowledged: the model proposes nothing in 30 \% of cases, and it does not follow the requested accessibility target. An interactive demonstration lets users explore scenarios.
+
+\bigskip\noindent \textbf{\textit{Keywords: }}\textit{generative AI, conditional GAN, U-Net, urban planning, green spaces, pedestrian accessibility, OpenStreetMap, Morocco.}
+
+\clearpage\chapter*{Glossaire}
+\noindent \textbf{A400 : }part des habitations situées à 400 m ou moins d'un espace vert, en distance réelle sur le réseau piéton\par\smallskip
+
+\noindent \textbf{CI : }intégration continue : vérifications automatiques (tests, style, typage) à chaque modification du code\par\smallskip
+
+\noindent \textbf{cGAN : }réseau antagoniste génératif conditionnel : un GAN dont la sortie dépend d'une condition fournie en entrée\par\smallskip
+
+\noindent \textbf{Dijkstra : }algorithme de calcul du plus court chemin dans un graphe, utilisé ici sur le réseau des rues\par\smallskip
+
+\noindent \textbf{E : }indicateur d'équité : écart d'accès entre les quatre secteurs d'une tuile\par\smallskip
+
+\noindent \textbf{EMSI : }École Marocaine des Sciences de l'Ingénieur\par\smallskip
+
+\noindent \textbf{FiLM : }Feature-wise Linear Modulation : technique qui module les couches d'un réseau en fonction d'une condition\par\smallskip
+
+\noindent \textbf{GAN : }Generative Adversarial Network : générateur et discriminateur entraînés l'un contre l'autre\par\smallskip
+
+\noindent \textbf{GPU : }processeur graphique, utilisé pour accélérer l'entraînement des réseaux de neurones\par\smallskip
+
+\noindent \textbf{Hydra : }outil de gestion des fichiers de configuration d'un projet Python\par\smallskip
+
+\noindent \textbf{Kaggle : }plateforme en ligne offrant des GPU gratuits pour entraîner des modèles\par\smallskip
+
+\noindent \textbf{MSGAN : }Mode Seeking GAN : perte qui pousse le générateur à produire des propositions variées\par\smallskip
+
+\noindent \textbf{OSM : }OpenStreetMap : carte collaborative et libre du monde\par\smallskip
+
+\noindent \textbf{Parc caché : }parc public réel retiré de la carte pour construire un exemple d'apprentissage : le modèle doit proposer où remettre de la verdure\par\smallskip
+
+\noindent \textbf{PatchGAN : }discriminateur qui juge l'image par morceaux (patchs) plutôt que dans son ensemble\par\smallskip
+
+\noindent \textbf{Projection : }opérateur qui corrige une proposition pour qu'elle respecte toutes les règles\par\smallskip
+
+\noindent \textbf{Proposition vide : }proposition qui respecte toutes les règles mais n'ajoute aucun espace vert\par\smallskip
+
+\noindent \textbf{R : }région aménageable : parcelles libres reliées au réseau piéton\par\smallskip
+
+\noindent \textbf{Tuile : }carré de ville de 1 024 m × 1 024 m représenté en 128 × 128 pixels\par\smallskip
+
+\noindent \textbf{U-Net : }réseau de neurones en forme de U (encodeur puis décodeur) utilisé pour produire des images\par\smallskip
+
+\noindent \textbf{V : }couverture végétale : part de la surface couverte d'espaces verts\par\smallskip
+
+\listoffigures
+\listoftables
+\tableofcontents
+
+% ---------------------------------------------------------------- corps
+\clearpage\pagenumbering{arabic}\pagestyle{corps}
+\fancypagestyle{plain}{\fancyhf{}\renewcommand{\headrulewidth}{0pt}\fancyfoot[L]{\footnotesize Rapport de projet / HappyCity Gen}\fancyfoot[R]{\small\thepage}}
+\chapter*{Introduction Générale}
+\addcontentsline{toc}{chapter}{Introduction Générale}
+\markboth{Introduction Générale}{}
+Les espaces verts jouent un rôle essentiel dans la qualité de vie urbaine : ils offrent de l'ombre, des lieux de détente et de rencontre, et contribuent à la santé physique et mentale des habitants. L'Organisation mondiale de la santé recommande que chaque habitant dispose d'un espace vert à distance de marche \cite{r13}. Or, dans les villes marocaines comme dans de nombreuses villes, ces espaces sont rares et inégalement répartis : certains quartiers en sont presque totalement dépourvus.
+
+Créer un espace vert demande de choisir \textbf{où} l'implanter. Le choix est contraint par le foncier disponible, par un budget limité et par la manière dont les habitants se déplacent réellement dans la ville. Un parc mal placé, même grand, peut ne desservir presque personne. Les outils d'aide à la décision capables d'explorer rapidement de nombreux scénarios restent rares.
+
+Ce projet, \textbf{HappyCity Gen}, étudie comment l'intelligence artificielle générative peut proposer de tels scénarios. Pour une portion de ville, le système génère plusieurs propositions d'emplacements d'espaces verts qui respectent un budget de surface et visent un objectif d'accessibilité. Chaque proposition est ensuite évaluée par des indicateurs objectifs, calculés sur le réseau piéton réel. Le projet travaille \textbf{uniquement sur des données réelles} : 42 villes marocaines décrites par OpenStreetMap, et des exemples d'apprentissage construits à partir de parcs qui existent vraiment.
+
+Le rapport est organisé en trois chapitres :
+
+\begin{itemize}
+  \item le \textbf{premier chapitre} présente le contexte général du projet : la problématique, les objectifs, le cahier des charges, l'évolution du projet et les données utilisées ;
+  \item le \textbf{deuxième chapitre} décrit l'étude conceptuelle de la solution : l'architecture du système, la représentation des données, les indicateurs et le modèle génératif ;
+  \item le \textbf{troisième chapitre} détaille la réalisation et la mise en œuvre : les outils, la préparation des données, l'entraînement, les résultats et la démonstration.
+\end{itemize}
+Une conclusion générale dresse le bilan du travail et ouvre des perspectives.
+
+\chapter{Contexte général du projet}
+\begin{center}\itshape\color{gristexte}
+Introduction\\[2pt]
+Problématique\\[2pt]
+Objectifs et cahier des charges\\[2pt]
+Données et zones d'étude\\[2pt]
+Démarche et organisation du projet\\[2pt]
+Conclusion
+\end{center}
+\clearpage
+\section{Introduction}
+Ce chapitre situe le projet dans son contexte. Il expose d'abord le problème de l'accès aux espaces verts dans les villes marocaines, puis les objectifs fixés et les exigences du cahier des charges. Il explique ensuite pourquoi le projet a été repris sur des données entièrement réelles, présente ces données, puis décrit la démarche suivie.
+
+\section{Problématique}
+Les villes marocaines connaissent une forte croissance urbaine. Les nouveaux quartiers résidentiels se sont souvent construits plus vite que les équipements publics, et les espaces verts de proximité y sont rares. La situation est très contrastée : à Marrakech, par exemple, des quartiers anciens comme Guéliz bénéficient de jardins historiques, tandis que des quartiers récents comme Massira en sont presque dépourvus.
+
+Pour mesurer ce manque, il ne suffit pas de compter les hectares de verdure. Ce qui compte pour un habitant, c'est de pouvoir \textbf{rejoindre à pied} un espace vert. Une distance « à vol d'oiseau » ne reflète pas cette réalité : un parc situé derrière une voie ferrée ou un mur d'enceinte peut être tout proche sur la carte mais très loin à pied. Le projet mesure donc l'accès en distance réelle, sur le réseau des rues et des chemins piétons.
+
+La question posée est la suivante : \textbf{comment proposer automatiquement, pour un quartier donné, des emplacements de nouveaux espaces verts qui améliorent l'accès des habitants, en respectant un budget de surface et les parcelles réellement disponibles ?}
+
+\section{Objectifs et cahier des charges}
+\subsection{Objectif général}
+Construire un générateur d'images conditionnel qui, pour une tuile de ville, propose une carte des nouveaux espaces verts. La proposition doit dépendre de quatre entrées : la carte M du quartier, la région aménageable R, une condition c = (b, a) formée du budget de surface b et de la cible d'accès a, et un bruit z qui permet d'obtenir plusieurs propositions différentes.
+
+\subsection{Exigences du cahier des charges}
+\begin{table}[H]
+\centering
+\caption{Principales exigences du cahier des charges}
+\small\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{\dimexpr 0.219\linewidth-2\tabcolsep\relax}|>{\centering\arraybackslash}p{\dimexpr 0.781\linewidth-2\tabcolsep\relax}|}
+\hline
+\rowcolor{entete} \textbf{Domaine} & \textbf{Exigence} \\ \hline
+Données & Uniquement des données réelles ; l'étude peut couvrir l'ensemble du Maroc \\ \hline
+Modèle & Trois variantes à comparer : A (condition concaténée), B (modulation FiLM), C (B + attention guidée par R + projection) \\ \hline
+Validité & Opérateur de projection : existant conservé, ajouts uniquement dans R, budget respecté, ajouts reliés au réseau piéton \\ \hline
+Diversité & Plusieurs propositions différentes pour une même demande, diversité mesurée \\ \hline
+Indicateurs & V, A400 et E calculés par un module indépendant, en distance réseau ; E toujours lu avec A400 \\ \hline
+Évaluation & Test final sur des villes jamais vues ; cibles inatteignables rapportées à part ; ablations \\ \hline
+Ingénierie & Configuration Hydra, ligne de commande, tests, intégration continue, entraînement sur Kaggle \\ \hline
+Démonstration & Notebook et interface web Streamlit utilisant les mêmes fonctions que la ligne de commande \\ \hline
+Éthique & Ne jamais présenter les indicateurs comme une mesure du bonheur des habitants \\ \hline
+\end{tabular}
+\end{table}
+\section{Données et zones d'étude}
+\subsection{Évolution du projet : des données synthétiques aux données réelles}
+Une première version du projet portait sur quatre quartiers de Marrakech (Guéliz, Hivernage, Massira, Mabrouka). Ces quartiers offraient trop peu de parcelles libres pour entraîner un modèle, et les données avaient été complétées par 600 villes \textbf{synthétiques} produites par un générateur. Les exemples d'apprentissage étaient eux aussi simulés par un algorithme.
+
+Lors de la soutenance, l'encadrante a demandé de travailler \textbf{uniquement sur des données réelles}, quitte à élargir l'étude à tout le Maroc. Le projet a donc été repris : les données synthétiques ont été abandonnées, la zone d'étude a été étendue à l'ensemble du pays, et les exemples d'apprentissage sont désormais construits à partir de \textbf{parcs qui existent réellement} (section 2.3.2). Le modèle, les indicateurs et l'opérateur de projection n'ont pas changé. Ce rapport présente la version sur données réelles.
+
+\subsection{Sélection des zones}
+Les données proviennent d'\textbf{OpenStreetMap} \cite{r14}, via l'extrait Geofabrik du Maroc daté du 12/11/2026. Elles décrivent les bâtiments, le réseau des rues et chemins, les espaces verts existants, les obstacles (voies ferrées, grands axes) et les terrains libres.
+
+Le territoire a été découpé en carrés de 2 048 m de côté. Un carré est retenu comme \textbf{zone d'étude} s'il compte au moins 200 bâtiments et au moins un parc public. On obtient \textbf{356 zones} dans \textbf{42 villes}, de Tanger à Laâyoune. Chaque zone reçoit le nom de la ville la plus proche. Ceuta et Melilla sont exclues.
+
+Les zones sont réparties \textbf{par ville entière} entre entraînement, validation et test : une ville n'est jamais partagée entre deux jeux. Le test regroupe l'agglomération de \textbf{Rabat, Salé et Témara} ; la validation, celle d'\textbf{Agadir} (Agadir, Inezgane, Aït Melloul, Dcheïra El Jihadia). Les autres villes servent à l'entraînement.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=11.5cm,height=18cm,keepaspectratio]{figures/maroc_overview.png}
+\caption{Les 356 zones d'étude et leur rôle (entraînement, validation, test)}
+\end{figure}
+\begin{table}[H]
+\centering
+\caption{Répartition des zones d'étude}
+\small\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{\dimexpr 0.171\linewidth-2\tabcolsep\relax}|>{\centering\arraybackslash}p{\dimexpr 0.293\linewidth-2\tabcolsep\relax}|>{\centering\arraybackslash}p{\dimexpr 0.098\linewidth-2\tabcolsep\relax}|>{\centering\arraybackslash}p{\dimexpr 0.146\linewidth-2\tabcolsep\relax}|>{\centering\arraybackslash}p{\dimexpr 0.146\linewidth-2\tabcolsep\relax}|>{\centering\arraybackslash}p{\dimexpr 0.146\linewidth-2\tabcolsep\relax}|}
+\hline
+\rowcolor{entete} \textbf{Jeu} & \textbf{Villes} & \textbf{Zones} & \textbf{Bâtiments} & \textbf{Parcs publics} & \textbf{Accès moyen A400} \\ \hline
+Entraînement & 35 villes (dont Marrakech, Casablanca, Fès) & 314 & 375 581 & 2 020 & 32 \% \\ \hline
+Validation & Agadir et environs (4) & 16 & 47 590 & 208 & 53 \% \\ \hline
+Test (final) & Rabat, Salé, Témara (3) & 26 & 30 654 & 498 & 49 \% \\ \hline
+\textbf{Total} & \textbf{42} & \textbf{356} & \textbf{453 825} & \textbf{2 726} &  \\ \hline
+\end{tabular}
+\end{table}
+L'accès actuel est faible : en moyenne, dans les tuiles d'entraînement, seule une habitation sur trois a un espace vert à moins de 400 m à pied.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=13.0cm,height=18cm,keepaspectratio]{figures/maroc_zones.png}
+\caption{Données OpenStreetMap de quatre zones : bâti, réseau, espaces verts et parcelles candidates}
+\end{figure}
+\section{Démarche et organisation du projet}
+Le projet a été conduit en huit phases successives. Chaque phase se terminait par un bilan et une validation avant de passer à la suivante :
+
+\begin{enumerate}
+  \item \textbf{Phase 0} : mise en place du projet (environnement, configuration, outils de qualité) ;
+  \item \textbf{Phase 1} : sélection des zones et extraction des données OpenStreetMap ;
+  \item \textbf{Phase 2} : découpage en tuiles 128 × 128 et contrôle de la couverture des annotations ;
+  \item \textbf{Phase 3} : calcul des indicateurs V, A400 et E ;
+  \item \textbf{Phase 4} : méthodes de référence et construction des paires d'entraînement à partir des vrais parcs ;
+  \item \textbf{Phase 5} : modèles A, B et C, opérateur de projection, entraînement ;
+  \item \textbf{Phase 6} : évaluation et comparaison ;
+  \item \textbf{Phase 7} : démonstration (ligne de commande, notebook et interface web).
+\end{enumerate}
+Après la soutenance, les phases 1, 2, 4, 5, 6 et 7 ont été refaites sur les données réelles du Maroc ; la version précédente reste disponible dans le dépôt. Le code source est versionné sur GitHub \cite{r16}, et chaque modification est vérifiée automatiquement par l'intégration continue.
+
+\section{Conclusion}
+Ce chapitre a posé le problème : proposer des emplacements d'espaces verts qui améliorent l'accès réel des habitants, sous contrainte de budget. Il a fixé les exigences du projet, expliqué le passage à des données entièrement réelles et présenté le corpus de 356 zones dans 42 villes marocaines. Le chapitre suivant décrit la solution conçue pour y répondre.
+
+\chapter{Étude conceptuelle de la solution}
+\begin{center}\itshape\color{gristexte}
+Introduction\\[2pt]
+Architecture globale\\[2pt]
+Représentation des données\\[2pt]
+Indicateurs d'évaluation\\[2pt]
+Modèle génératif\\[2pt]
+Protocole d'évaluation\\[2pt]
+Conclusion
+\end{center}
+\clearpage
+\section{Introduction}
+Ce chapitre présente la conception de la solution. Il décrit d'abord l'architecture générale du système, puis la manière dont une portion de ville est transformée en images exploitables par un réseau de neurones, et comment les exemples d'apprentissage sont construits à partir de vrais parcs. Il détaille ensuite les indicateurs utilisés pour juger une proposition, le modèle génératif et le protocole d'évaluation.
+
+\section{Architecture globale}
+Le système est organisé en un \textbf{pipeline} de traitements successifs. Chaque étape est une commande de l'outil en ligne de commande « happycity » et produit des fichiers réutilisés par l'étape suivante. Ce découpage rend le projet reproductible : n'importe quelle étape peut être relancée seule, avec les mêmes paramètres. Le corpus réel du Maroc est sélectionné par une simple option de configuration (data=maroc).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=15.5cm,height=18cm,keepaspectratio]{figures/schema_pipeline.png}
+\caption{Pipeline du projet, de la sélection des zones à la démonstration}
+\end{figure}
+Le code est réparti en modules indépendants : les données (« data »), les indicateurs (« metrics »), les méthodes de référence (« baselines »), l'opérateur de projection (« projection »), les modèles (« models », « training ») et l'évaluation (« evaluation »). Le module des indicateurs est volontairement \textbf{autonome} : il ne dépend d'aucun autre module du projet, ce qui garantit qu'il juge toutes les propositions de la même façon.
+
+\section{Représentation des données}
+\subsection{Des cartes aux tuiles}
+Un réseau de neurones de génération d'images travaille sur des grilles de pixels. Chaque zone est donc découpée en \textbf{tuiles} de 1 024 m × 1 024 m, représentées en 128 × 128 pixels de 8 m de côté. Les éléments de la carte sont convertis en \textbf{canaux} d'image, comme les couleurs d'une photo. Pour plus de précision, la conversion calcule la fraction de chaque pixel couverte par un élément (par exemple 30 \% de bâti), et non un simple « oui » ou « non ». Toutes les zones sont projetées dans un même système de coordonnées métrique (UTM 29N), avec une erreur d'échelle inférieure à 0,7 \% sur tout le pays.
+
+\begin{table}[H]
+\centering
+\caption{Canaux d'entrée du modèle}
+\small\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{\dimexpr 0.238\linewidth-2\tabcolsep\relax}|>{\centering\arraybackslash}p{\dimexpr 0.412\linewidth-2\tabcolsep\relax}|>{\centering\arraybackslash}p{\dimexpr 0.350\linewidth-2\tabcolsep\relax}|}
+\hline
+\rowcolor{entete} \textbf{Canal} & \textbf{Contenu} & \textbf{Valeurs} \\ \hline
+Bâti résidentiel & emprise des logements & fraction couverte (0 à 1) \\ \hline
+Autre bâti & commerces, équipements, industrie & fraction couverte \\ \hline
+Réseau piéton & rues et chemins praticables à pied & 1 si un tronçon traverse le pixel \\ \hline
+Espaces verts & espaces verts publics existants & fraction couverte \\ \hline
+Obstacles & voies ferrées, grands axes, emprises fermées & fraction couverte \\ \hline
+Habitations & points d'origine résidentiels & nombre par pixel (échelle log) \\ \hline
+Non desservies & habitations à plus de 400 m d'un espace vert & nombre par pixel (échelle log) \\ \hline
+Région R & parcelles aménageables reliées au réseau & 1 ou 0 \\ \hline
+\end{tabular}
+\end{table}
+\begin{figure}[H]
+\centering
+\includegraphics[width=16.0cm,height=18cm,keepaspectratio]{figures/inputs_maroc.png}
+\caption{Les huit canaux d'entrée et la cible (le parc réel caché), pour une tuile de Rabat et une tuile d'Agadir}
+\end{figure}
+\subsection{Les paires d'entraînement : cacher un vrai parc}
+Un modèle génératif apprend à partir d'exemples « avant / après ». Les projets d'aménagement réels documentés sont rares ; le projet utilise donc les parcs \textbf{qui existent déjà}. Pour chaque parc public entièrement contenu dans une tuile (de 500 à 52 000 m², avec au moins une entrée), on construit un exemple, appelé \textbf{paire} :
+
+\begin{itemize}
+  \item la tuile « \textbf{avant} » est la même tuile \textbf{sans ce parc} : il est retiré des espaces verts, et son terrain devient une parcelle aménageable de la région R ;
+  \item la carte « \textbf{après} » attendue Y est le \textbf{parc réel} lui-même ;
+  \item le \textbf{budget b} est la surface du parc, et la \textbf{cible a} est l'accès A400 mesuré exactement une fois le parc remis.
+\end{itemize}
+Un parc n'est retenu que s'il dessert \textbf{au moins une habitation de plus} : une pelouse décorative sans effet sur l'accès n'apprendrait rien au modèle. La cible a est donc toujours atteignable, puisque le vrai parc l'atteint. Chaque couple (tuile, parc) devient une tuile « virtuelle », enregistrée comme une tuile ordinaire : les étapes suivantes n'ont pas eu à changer.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=12.0cm,height=18cm,keepaspectratio]{figures/maroc_pairs.png}
+\caption{Trois paires « parc caché » (Salé, Casablanca, Agadir) : tuile sans le parc, région R et parc réel}
+\end{figure}
+Une conséquence importante découle de cette construction : chaque tuile ne porte qu'\textbf{un seul} exemple, celui de son vrai parc. La cible a est alors presque entièrement déterminée par la tuile et par la surface du parc. Cette propriété explique un résultat de la section 3.5.6.
+
+\section{Indicateurs d'évaluation}
+Trois indicateurs jugent une proposition. Ils sont calculés par un module indépendant du modèle :
+
+\begin{itemize}
+  \item \textbf{V (couverture végétale)} : part de la surface de la tuile couverte d'espaces verts ;
+  \item \textbf{A400 (accessibilité)} : part des habitations situées à 400 m ou moins d'un accès à un espace vert, en distance réelle sur le réseau piéton. Le calcul utilise l'algorithme du plus court chemin de Dijkstra \cite{r11} ;
+  \item \textbf{E (équité)} : comparaison de l'accès entre les quatre secteurs de la tuile.
+\end{itemize}
+L'équité se lit \textbf{toujours avec} l'accessibilité : une équité élevée peut signifier que tout le monde est aussi mal desservi. Elle n'est pas définie quand trop peu de secteurs sont habités ; elle est alors signalée comme absente, jamais remplacée par 0. Enfin, \textbf{ces indicateurs mesurent l'accès piéton, pas le bien-être} des habitants : un meilleur accès aux espaces verts ne garantit pas, à lui seul, une meilleure qualité de vie.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=12.5cm,height=18cm,keepaspectratio]{figures/maroc_access.png}
+\caption{Accès actuel sur quatre tuiles réelles (Rabat, Casablanca, Fès, Agadir) : habitations desservies et non desservies à 400 m}
+\end{figure}
+Le calcul a été validé en le comparant à la bibliothèque de référence NetworkX : le résultat est identique.
+
+\section{Modèle génératif}
+\subsection{Type de modèle : un GAN conditionnel}
+Le modèle génératif de HappyCity Gen est un \textbf{réseau antagoniste génératif conditionnel (cGAN)} [3, 4], de type \textbf{traduction d'image à image} (pix2pix \cite{r1}). Ce n'est ni un autoencodeur variationnel conditionnel (cVAE) ni un modèle de diffusion. Un GAN met en compétition deux réseaux : un \textbf{générateur} G, qui produit des propositions, et un \textbf{discriminateur} D, qui apprend à distinguer les propositions générées des solutions d'exemple. En progressant l'un contre l'autre, le générateur apprend à produire des propositions plausibles. Dans un GAN \textbf{conditionnel}, les deux réseaux reçoivent aussi la condition, ce qui permet de piloter la génération.
+
+Avec x = (M, R) la carte du quartier et la région aménageable, c = (b, a) le budget et la cible d'accès, et z un bruit aléatoire, le générateur produit une carte de probabilité d'ajout G(x, c, z), et le discriminateur juge une carte Y dans son contexte : D(x, c, Y). Le choix d'un GAN plutôt que d'un modèle de diffusion tient à l'usage visé : une proposition est produite en \textbf{un seul passage} du réseau, ce qui permet d'explorer de nombreux scénarios de manière interactive.
+
+\subsection{Rôle du bruit z : plusieurs propositions}
+Le bruit z est un vecteur de 8 nombres tirés au hasard selon une loi normale. Il est injecté dans chaque bloc du décodeur par une normalisation adaptative (AdaIN) : changer z modifie la carte produite, à carte, budget et cible identiques. Tirer plusieurs z donne donc \textbf{plusieurs propositions} pour une même demande. Un GAN conditionnel a cependant tendance à ignorer z et à produire toujours la même sortie (effondrement des modes). Deux mécanismes s'y opposent : la perte de \textbf{recherche de modes} (MSGAN \cite{r6}), qui récompense des sorties différentes pour des z différents, et la \textbf{régression latente} (BicycleGAN \cite{r7}), où un encodeur E doit retrouver z à partir de la sortie, ce qui oblige G à s'en servir. Leur efficacité réelle est mesurée à la section 3.5.5.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=15.5cm,height=18cm,keepaspectratio]{figures/schema_modele.png}
+\caption{Architecture du générateur et place de l'opérateur de projection}
+\end{figure}
+\subsection{Architecture et variantes}
+Le générateur est un \textbf{U-Net} \cite{r2} à cinq niveaux : l'encodeur réduit la tuile de 128 à 4 pixels pour en extraire le contexte, puis le décodeur reconstruit une carte de 128 × 128 pixels indiquant, pour chaque pixel, la probabilité d'y créer un espace vert. Le discriminateur est un \textbf{PatchGAN} \cite{r1} avec normalisation spectrale \cite{r9}. Trois variantes ne diffèrent que par un point, pour pouvoir mesurer l'effet de chacun :
+
+\begin{table}[H]
+\centering
+\caption{Les trois variantes du générateur}
+\small\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{\dimexpr 0.137\linewidth-2\tabcolsep\relax}|>{\centering\arraybackslash}p{\dimexpr 0.350\linewidth-2\tabcolsep\relax}|>{\centering\arraybackslash}p{\dimexpr 0.350\linewidth-2\tabcolsep\relax}|>{\centering\arraybackslash}p{\dimexpr 0.162\linewidth-2\tabcolsep\relax}|}
+\hline
+\rowcolor{entete} \textbf{Variante} & \textbf{Prise en compte de la condition} & \textbf{Particularité} & \textbf{Paramètres} \\ \hline
+A & budget et cible ajoutés comme canaux d'entrée & — & 4,24 M \\ \hline
+B & modulation FiLM \cite{r5} des couches & — & 4,39 M \\ \hline
+C & modulation FiLM & attention guidée par R \cite{r10} + projection & 4,48 M \\ \hline
+\end{tabular}
+\end{table}
+\subsection{Fonction de perte}
+L'entraînement alterne deux mises à jour. Le \textbf{discriminateur} minimise la perte adversariale des moindres carrés (LSGAN \cite{r8}), où Y est la solution d'exemple et Ŷ = G(x, c, z) la proposition générée :
+
+\begin{equation*}
+\mathcal{L}_D = \tfrac{1}{2}\Big[\big(D(x,c,Y)-1\big)^2 + D\big(x,c,\hat{Y}\big)^2\Big]
+\end{equation*}
+Le \textbf{générateur} (et l'encodeur latent E) minimisent une somme pondérée de six termes :
+
+\begin{equation*}
+\mathcal{L}_G = \mathcal{L}_{adv} + 100\,\mathcal{L}_{rec} + 100\,\mathcal{L}_{viol} + 10\,\mathcal{L}_{cond} + \mathcal{L}_{MS} + 0{,}5\,\mathcal{L}_{lat}
+\end{equation*}
+avec les définitions suivantes (‖·‖\_R désigne une moyenne calculée sur les pixels de R, et b\_px le budget en pixels) :
+
+\begin{equation*}
+\mathcal{L}_{adv} = \big(D(x,c,\hat{Y}) - 1\big)^2
+\end{equation*}
+\begin{equation*}
+\mathcal{L}_{rec} = \big\lVert \hat{Y} - Y \big\rVert_{1,R}
+\end{equation*}
+\begin{equation*}
+\mathcal{L}_{viol} = \frac{\sum \hat{Y}\,(1-R) + \max\!\big(0, \sum \hat{Y} - b_{px}\big)}{b_{px}}
+\end{equation*}
+\begin{equation*}
+\mathcal{L}_{cond} = \big|\, \widehat{A400}_{doux}(\hat{Y}) - a \,\big|
+\end{equation*}
+\begin{equation*}
+\mathcal{L}_{MS} = \left( \frac{\lVert G(x,c,z_1) - G(x,c,z_2) \rVert_{1,R}}{\lVert z_1 - z_2 \rVert_1} + \varepsilon \right)^{-1}, \quad \varepsilon = 0{,}05
+\end{equation*}
+\begin{equation*}
+\mathcal{L}_{lat} = \big\lVert E(x, \hat{Y}) - z \big\rVert_1
+\end{equation*}
+\begin{table}[H]
+\centering
+\caption{Termes de la fonction de perte du générateur}
+\small\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{\dimexpr 0.350\linewidth-2\tabcolsep\relax}|>{\centering\arraybackslash}p{\dimexpr 0.100\linewidth-2\tabcolsep\relax}|>{\centering\arraybackslash}p{\dimexpr 0.550\linewidth-2\tabcolsep\relax}|}
+\hline
+\rowcolor{entete} \textbf{Terme} & \textbf{Poids} & \textbf{Rôle} \\ \hline
+Adversarial (LSGAN \cite{r8}) & 1 & rendre les propositions indiscernables des vrais parcs \\ \hline
+Reconstruction (L1 dans R) & 100 & rapprocher la proposition du vrai parc \\ \hline
+Violations & 100 & pénaliser les ajouts hors de R et le dépassement du budget \\ \hline
+Condition & 10 & rapprocher l'accès obtenu de la cible a (« A400 doux », dérivable) \\ \hline
+Recherche de modes (MSGAN \cite{r6}) & 1 & des bruits z différents doivent donner des propositions différentes \\ \hline
+Régression latente (BicycleGAN \cite{r7}) & 0,5 & l'encodeur E doit retrouver z : G ne peut pas ignorer z \\ \hline
+\end{tabular}
+\end{table}
+L'accès A400 se calcule avec l'algorithme de Dijkstra, qui n'est pas dérivable : on ne peut pas l'utiliser directement pour entraîner un réseau. Une version \textbf{« douce »} a donc été construite : pour chaque pixel aménageable, on précalcule les habitations qu'il desservirait ; une habitation non desservie le devient avec la probabilité 1 − Π(1 − p\_i), le produit portant sur les pixels qui la desservent. Sur le corpus réel, cette approximation est fidèle à moins d'un point pour 93 \% des cibles. Elle ne sert qu'à l'entraînement ; les résultats sont toujours mesurés avec le calcul exact.
+
+\subsection{Opérateur de projection}
+Un réseau de neurones ne garantit pas le respect des règles. L'\textbf{opérateur de projection} corrige donc chaque proposition, de manière déterministe, en trois étapes : il supprime tout ajout hors de la région aménageable R, conserve les pixels les plus probables dans la limite du budget, puis ne garde que les ajouts reliés au réseau piéton. Le résultat est toujours valide, ce qui a été vérifié par des tests automatiques.
+
+La projection n'est \textbf{pas apprise} : la validité qu'elle garantit ne vient pas de l'entraînement. Pour une comparaison honnête, l'évaluation l'applique donc aux sorties des \textbf{trois} variantes, et rapporte aussi leurs sorties brutes (section 3.5.2).
+
+\section{Protocole d'évaluation}
+Les propositions des modèles sont comparées à quatre \textbf{méthodes de référence}, qui ne sont pas génératives :
+
+\begin{itemize}
+  \item le \textbf{parc réel} lui-même, qui atteint la cible par construction ;
+  \item le \textbf{placement aléatoire} valide, qui choisit des parcelles au hasard dans la limite du budget ;
+  \item le \textbf{glouton}, qui ajoute à chaque étape la parcelle desservant le plus de nouvelles habitations ;
+  \item le \textbf{glouton ciblé}, qui s'arrête dès que la cible d'accès est atteinte. C'est la référence la plus juste pour juger le respect de la cible. Le glouton n'est pas optimal : il donne une estimation par le bas de ce qui est atteignable.
+\end{itemize}
+L'évaluation porte sur \textbf{732 problèmes} (tuile, budget, cible) des jeux de validation (Agadir) et de test (Rabat, Salé, Témara). Pour 254 d'entre eux, la cible est l'accès apporté par le vrai parc. Les 478 autres ont une cible volontairement \textbf{inatteignable} (accès du glouton + 0,10 ou + 0,25) : ils vérifient que le modèle reste valide quand on lui demande l'impossible, et sont rapportés à part.
+
+Pour chaque méthode, l'évaluation mesure, avec le calcul exact, l'écart entre l'accès obtenu et l'accès demandé, la validité, la \textbf{part de propositions vides}, la diversité et les trois indicateurs. Une proposition vide respecte toutes les règles mais n'ajoute rien : la compter seulement comme « valide » flatterait un modèle qui ne dessine rien. Le \textbf{test final} porte sur Rabat, Salé et Témara, jamais utilisés pour choisir un modèle. L'évaluation mesure aussi la réponse à la cible a et le temps de calcul des méthodes.
+
+\section{Conclusion}
+Ce chapitre a présenté la conception de HappyCity Gen : un pipeline reproductible, une représentation des quartiers en images à huit canaux, des exemples d'apprentissage construits en cachant de vrais parcs, trois indicateurs calculés sur le réseau piéton, un GAN conditionnel décliné en trois variantes et un opérateur de projection qui garantit la validité des propositions. Le chapitre suivant décrit la réalisation de cette solution et ses résultats.
+
+\chapter{Réalisation et mise en œuvre}
+\begin{center}\itshape\color{gristexte}
+Introduction\\[2pt]
+Environnement et outils\\[2pt]
+Préparation des données\\[2pt]
+Entraînement des modèles\\[2pt]
+Résultats et évaluation\\[2pt]
+Démonstration\\[2pt]
+Qualité logicielle\\[2pt]
+Conclusion
+\end{center}
+\clearpage
+\section{Introduction}
+Ce chapitre présente la mise en œuvre de la solution : les outils utilisés, la préparation des données réelles, l'entraînement des modèles, les résultats obtenus et la démonstration réalisée.
+
+\section{Environnement et outils}
+\begin{table}[H]
+\centering
+\caption{Outils et technologies utilisés}
+\small\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{\dimexpr 0.313\linewidth-2\tabcolsep\relax}|>{\centering\arraybackslash}p{\dimexpr 0.688\linewidth-2\tabcolsep\relax}|}
+\hline
+\rowcolor{entete} \textbf{Domaine} & \textbf{Outils} \\ \hline
+Langage et environnement & Python 3.12, gestionnaire uv \\ \hline
+Données géographiques & OpenStreetMap, Geofabrik, pyosmium, GDAL (pyogrio), OSMnx \cite{r12}, GeoPandas, Rasterio \\ \hline
+Apprentissage profond & PyTorch (GPU) \\ \hline
+Configuration & Hydra \\ \hline
+Ligne de commande & Typer (outil « happycity ») \\ \hline
+Entraînement & Kaggle, GPU NVIDIA Tesla T4 \\ \hline
+Démonstration & Streamlit, Jupyter \\ \hline
+Qualité & pytest, ruff, mypy, pre-commit, GitHub Actions \\ \hline
+\end{tabular}
+\end{table}
+\section{Préparation des données}
+\subsection{Extraction OpenStreetMap}
+L'extraction applique des règles explicites. Sont comptés comme espaces verts publics les parcs, jardins et aires de jeux de 500 à 52 000 m². Sont exclus les golfs, les vergers, les lieux d'accès privé ou payant, et les \textbf{jardins privés ou résidentiels} (étiquette garden:type). Cette dernière règle a été ajoutée après un contrôle visuel : la première sélection comptait 1 225 jardins de villas, surtout à El Jadida, comme s'il s'agissait de parcs publics. Les parcelles candidates sont les friches, terrains vagues et parkings de surface d'au moins 500 m².
+
+Pour traiter les 356 zones en un temps raisonnable, la lecture du fichier national (245 Mo) a été réécrite pour découper toutes les zones en un seul passage, en parallèle. L'extraction complète prend environ 13 minutes ; le résultat a été vérifié identique à l'ancienne méthode sur les quatre quartiers de Marrakech.
+
+\subsection{Tuiles et couverture des annotations}
+Chaque zone de 2 048 m donne 9 tuiles de 1 024 m qui se chevauchent (pas de 512 m), soit \textbf{3 204 tuiles}. Une tuile est jugée exploitable si elle compte au moins 30 habitations et une parcelle reliée au réseau.
+
+\begin{table}[H]
+\centering
+\caption{Tuiles par jeu}
+\small\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{\dimexpr 0.309\linewidth-2\tabcolsep\relax}|>{\centering\arraybackslash}p{\dimexpr 0.148\linewidth-2\tabcolsep\relax}|>{\centering\arraybackslash}p{\dimexpr 0.173\linewidth-2\tabcolsep\relax}|>{\centering\arraybackslash}p{\dimexpr 0.185\linewidth-2\tabcolsep\relax}|>{\centering\arraybackslash}p{\dimexpr 0.185\linewidth-2\tabcolsep\relax}|}
+\hline
+\rowcolor{entete} \textbf{Jeu} & \textbf{Tuiles} & \textbf{Exploitables} & \textbf{Accès moyen A400} & \textbf{Couverture végétale V} \\ \hline
+Entraînement & 2 826 & 986 & 32 \% & 2,1 \% \\ \hline
+Validation (Agadir) & 144 & 95 & 53 \% & 1,7 \% \\ \hline
+Test (Rabat, Salé, Témara) & 234 & 163 & 49 \% & 3,2 \% \\ \hline
+\end{tabular}
+\end{table}
+\subsection{Paires « parc caché »}
+Sur les 3 204 tuiles, 4 361 couples (tuile, parc) remplissent les conditions de taille et de position. Le tableau suivant montre pourquoi une majorité d'entre eux est écartée : beaucoup de parcs ne changent l'accès d'aucune habitation, parce qu'un autre espace vert dessert déjà le voisinage ou parce que le parc est loin des logements.
+
+\begin{table}[H]
+\centering
+\caption{Paires candidates et motifs d'exclusion}
+\small\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{\dimexpr 0.563\linewidth-2\tabcolsep\relax}|>{\centering\arraybackslash}p{\dimexpr 0.188\linewidth-2\tabcolsep\relax}|>{\centering\arraybackslash}p{\dimexpr 0.188\linewidth-2\tabcolsep\relax}|}
+\hline
+\rowcolor{entete} \textbf{Résultat} & \textbf{Paires} & \textbf{Part} \\ \hline
+Conservées & 1 358 & 31 \% \\ \hline
+Écartées : aucune nouvelle habitation desservie & 2 528 & 58 \% \\ \hline
+Écartées : trop peu d'habitations dans la tuile & 327 & 7 \% \\ \hline
+Écartées : parc non relié au réseau piéton & 148 & 3 \% \\ \hline
+\textbf{Total} & \textbf{4 361} & \textbf{100 \%} \\ \hline
+\end{tabular}
+\end{table}
+\begin{table}[H]
+\centering
+\caption{Paires conservées par jeu}
+\small\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{\dimexpr 0.284\linewidth-2\tabcolsep\relax}|>{\centering\arraybackslash}p{\dimexpr 0.111\linewidth-2\tabcolsep\relax}|>{\centering\arraybackslash}p{\dimexpr 0.148\linewidth-2\tabcolsep\relax}|>{\centering\arraybackslash}p{\dimexpr 0.160\linewidth-2\tabcolsep\relax}|>{\centering\arraybackslash}p{\dimexpr 0.136\linewidth-2\tabcolsep\relax}|>{\centering\arraybackslash}p{\dimexpr 0.160\linewidth-2\tabcolsep\relax}|}
+\hline
+\rowcolor{entete} \textbf{Jeu} & \textbf{Paires} & \textbf{Parcs distincts} & \textbf{Surface médiane} & \textbf{A400 avant} & \textbf{A400 avec le parc} \\ \hline
+Entraînement & 1 104 & 554 & 3 600 m² & 50 \% & 66 \% \\ \hline
+Validation (Agadir) & 105 & 52 & 1 880 m² & 67 \% & 78 \% \\ \hline
+Test (Rabat, Salé, Témara) & 149 & 76 & 3 280 m² & 58 \% & 71 \% \\ \hline
+\end{tabular}
+\end{table}
+Le jeu de données compact (1 358 paires) pèse 10 Mo. Le corpus est nettement plus petit que la version synthétique (12 157 paires), mais chaque exemple correspond à un parc réel.
+
+\section{Entraînement des modèles}
+La carte graphique disponible en local (NVIDIA GTX 1650) produit des valeurs invalides (NaN) en calcul en demi-précision, y compris avec l'ancienne version des données ; elle ne sert qu'aux vérifications rapides, en pleine précision. L'entraînement a donc été réalisé sur \textbf{Kaggle}, avec un GPU NVIDIA Tesla T4.
+
+Au total, \textbf{13 modèles} ont été entraînés pendant 150 époques chacun (5 100 étapes), en \textbf{environ 2 heures} (8 à 10 minutes par modèle) :
+
+\begin{itemize}
+  \item les variantes A, B et C, chacune avec \textbf{3 graines aléatoires} (42, 43 et 44), pour distinguer les vrais effets du hasard ;
+  \item quatre \textbf{ablations} de la variante C : sans modulation, sans attention, sans projection et sans pertes de diversité.
+\end{itemize}
+Le meilleur état de chaque modèle est choisi sur la validation (Agadir), jamais sur le test. Aucune valeur invalide n'est apparue pendant l'entraînement. Les journaux révèlent cependant un comportement important : au début, les modèles sans projection (A, B et l'ablation « sans projection ») enfreignent les règles dans environ 96 \% de leurs propositions (ajouts hors des parcelles autorisées ou détachés du réseau). Pour réduire cette pénalité, plusieurs d'entre eux apprennent à \textbf{ne plus rien dessiner}. Pour 4 des 13 modèles (A graines 42 et 44, B graine 44, C sans projection), l'état retenu produit une carte vide ou presque vide.
+
+\section{Résultats et évaluation}
+\subsection{Méthodes de référence}
+\begin{table}[H]
+\centering
+\caption{Accès moyen obtenu à budget égal (surface du parc caché)}
+\small\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{\dimexpr 0.350\linewidth-2\tabcolsep\relax}|>{\centering\arraybackslash}p{\dimexpr 0.150\linewidth-2\tabcolsep\relax}|>{\centering\arraybackslash}p{\dimexpr 0.162\linewidth-2\tabcolsep\relax}|>{\centering\arraybackslash}p{\dimexpr 0.162\linewidth-2\tabcolsep\relax}|>{\centering\arraybackslash}p{\dimexpr 0.162\linewidth-2\tabcolsep\relax}|}
+\hline
+\rowcolor{entete} \textbf{Jeu} & \textbf{Avant} & \textbf{Parc réel} & \textbf{Aléatoire} & \textbf{Glouton} \\ \hline
+Entraînement & 50 \% & 66 \% & 66 \% & 71 \% \\ \hline
+Validation (Agadir) & 67 \% & 78 \% & 80 \% & 85 \% \\ \hline
+Test (Rabat, Salé, Témara) & 58 \% & 71 \% & 72 \% & 80 \% \\ \hline
+\end{tabular}
+\end{table}
+Ce tableau éclaire la nature du problème. Avec la même surface, un placement aléatoire valide apporte en moyenne \textbf{autant d'accès que le vrai parc}, et le glouton davantage. Les parcs existants n'ont pas été implantés pour maximiser l'accès à 400 m : leur emplacement dépend aussi du foncier disponible, de l'histoire de la ville ou d'autres usages. Le vrai parc atteint ou dépasse le glouton dans 56 \% des cas seulement. Le modèle apprend donc à reproduire des choix d'aménagement réels, pas à optimiser l'indicateur.
+
+\subsection{Résultats des modèles}
+Chaque modèle produit trois propositions par problème, avec les mêmes bruits z pour tous. La sortie retenue est la sortie projetée pour C et la sortie brute pour A, B et l'ablation « sans projection », conformément à leur conception. Le tableau suivant porte sur les 149 problèmes du test dont la cible est l'accès apporté par le vrai parc.
+
+\begin{table}[H]
+\centering
+\caption{Test final Rabat, Salé, Témara : cibles « parc réel » (moyenne ± écart-type sur 3 graines)}
+\small\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{\dimexpr 0.200\linewidth-2\tabcolsep\relax}|>{\centering\arraybackslash}p{\dimexpr 0.181\linewidth-2\tabcolsep\relax}|>{\centering\arraybackslash}p{\dimexpr 0.119\linewidth-2\tabcolsep\relax}|>{\centering\arraybackslash}p{\dimexpr 0.137\linewidth-2\tabcolsep\relax}|>{\centering\arraybackslash}p{\dimexpr 0.125\linewidth-2\tabcolsep\relax}|>{\centering\arraybackslash}p{\dimexpr 0.106\linewidth-2\tabcolsep\relax}|>{\centering\arraybackslash}p{\dimexpr 0.131\linewidth-2\tabcolsep\relax}|}
+\hline
+\rowcolor{entete} \textbf{Méthode} & \textbf{Écart à la cible} & \textbf{Cartes vides} & \textbf{Écart hors vides} & \textbf{Accès après} & \textbf{Valides} & \textbf{Diversité} \\ \hline
+A & 0,110 ± 0,036 & 75 \% & 0,052 & 60,6 \% & 81 \% & 0,13 \\ \hline
+B & 0,093 ± 0,038 & 64 \% & 0,052 & 62,9 \% & 79 \% & 0,18 \\ \hline
+\textbf{C} & \textbf{0,034 ± 0,006} & 30 \% & \textbf{0,018} & 68,3 \% & 100 \% & 0,06 \\ \hline
+Parc réel & 0 & 0 \% & 0 & 70,8 \% & 99 \% & — \\ \hline
+Aléatoire & 0,069 & 0 \% & 0,069 & 71,8 \% & 97 \% & 0,63 \\ \hline
+Glouton (maximise) & 0,094 & 0 \% & 0,094 & 80,3 \% & 97 \% & — \\ \hline
+Glouton ciblé & 0,055 & 0 \% & 0,055 & 76,3 \% & 98 \% & — \\ \hline
+\end{tabular}
+\end{table}
+\begin{table}[H]
+\centering
+\caption{Validation Agadir : cibles « parc réel » (moyenne sur 3 graines)}
+\small\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{\dimexpr 0.225\linewidth-2\tabcolsep\relax}|>{\centering\arraybackslash}p{\dimexpr 0.200\linewidth-2\tabcolsep\relax}|>{\centering\arraybackslash}p{\dimexpr 0.162\linewidth-2\tabcolsep\relax}|>{\centering\arraybackslash}p{\dimexpr 0.200\linewidth-2\tabcolsep\relax}|>{\centering\arraybackslash}p{\dimexpr 0.213\linewidth-2\tabcolsep\relax}|}
+\hline
+\rowcolor{entete} \textbf{Méthode} & \textbf{Écart à la cible} & \textbf{Cartes vides} & \textbf{Écart hors vides} & \textbf{Accès après} \\ \hline
+A & 0,088 & 76 \% & 0,040 & 69,6 \% \\ \hline
+B & 0,073 & 64 \% & 0,042 & 71,6 \% \\ \hline
+\textbf{C} & \textbf{0,028} & 28 \% & \textbf{0,017} & 76,2 \% \\ \hline
+Parc réel & 0 & 0 \% & 0 & 77,6 \% \\ \hline
+Aléatoire & 0,054 & 0 \% & 0,054 & 79,6 \% \\ \hline
+Glouton ciblé & 0,051 & 0 \% & 0,051 & 82,7 \% \\ \hline
+\end{tabular}
+\end{table}
+Ces résultats appellent quatre observations :
+
+\begin{itemize}
+  \item \textbf{C est la meilleure méthode pour retrouver l'effet du vrai parc} : son écart moyen (0,034) est inférieur à celui du placement aléatoire (0,069) et du glouton ciblé (0,055). Quand il propose quelque chose, son écart tombe à 0,018. Le résultat est stable entre graines (± 0,006) et se retrouve sur la validation.
+  \item \textbf{Seule la projection permet d'apprendre sur ces données.} Sans elle, les modèles finissent souvent par ne rien dessiner (64 à 75 \% de cartes vides pour A et B, 100 \% pour l'ablation « sans projection »). La projection n'est pas seulement un filtre appliqué à la fin : en ramenant la sortie dans R pendant l'entraînement, elle évite que la pénalité des violations n'écrase tout le reste.
+  \item \textbf{La validité à 100 \% de C vient de la projection}, comme dans la version précédente. Les références n'atteignent que 97 à 99 \% : elles placent des parcelles entières, dont quelques pixels (5 en moyenne) ne touchent pas le réseau piéton à la résolution de 8 m.
+  \item \textbf{Les cibles inatteignables restent difficiles} pour tous les modèles (écart de 0,22 à 0,33 sur le test), qui ne s'approchent pas de ce que le glouton atteint. Ces cas sont rapportés dans le rapport d'évaluation détaillé.
+\end{itemize}
+\begin{figure}[H]
+\centering
+\includegraphics[width=16.0cm,height=18cm,keepaspectratio]{figures/maroc_abs_error.png}
+\caption{Écart entre l'accès obtenu et l'accès demandé, par méthode, sur la validation et le test (cibles atteignables et inatteignables)}
+\end{figure}
+\begin{figure}[H]
+\centering
+\includegraphics[width=16.0cm,height=18cm,keepaspectratio]{figures/maroc_example_test.png}
+\caption{Exemple sur une tuile de Rabat : les propositions de C retrouvent l'accès du vrai parc (93 \%)}
+\end{figure}
+\subsection{Propositions vides}
+Même avec la projection, C ne propose \textbf{rien dans 30 \% des cas} sur le test. Ces abstentions ne sont pas aléatoires : elles portent surtout sur les parcs qui n'apportent qu'un faible gain d'accès (7 points en moyenne, contre 13 pour l'ensemble des cibles). Le modèle a appris que, dans ces situations, ne rien ajouter coûte peu ; mais une proposition vide n'aide pas un aménageur. C'est pourquoi la part de cartes vides est désormais rapportée à côté de chaque score : dans la version précédente, une carte vide comptait simplement comme une proposition valide.
+
+\subsection{Ablations}
+\begin{table}[H]
+\centering
+\caption{Ablations de la variante C sur le test (graine 42, cibles « parc réel »)}
+\small\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{\dimexpr 0.337\linewidth-2\tabcolsep\relax}|>{\centering\arraybackslash}p{\dimexpr 0.175\linewidth-2\tabcolsep\relax}|>{\centering\arraybackslash}p{\dimexpr 0.162\linewidth-2\tabcolsep\relax}|>{\centering\arraybackslash}p{\dimexpr 0.175\linewidth-2\tabcolsep\relax}|>{\centering\arraybackslash}p{\dimexpr 0.150\linewidth-2\tabcolsep\relax}|}
+\hline
+\rowcolor{entete} \textbf{Modèle} & \textbf{Écart à la cible} & \textbf{Cartes vides} & \textbf{Écart hors vides} & \textbf{Diversité} \\ \hline
+C complet (3 graines) & 0,034 & 30 \% & 0,018 & 0,06 \\ \hline
+C sans attention & 0,036 & 29 \% & 0,019 & 0,07 \\ \hline
+C sans pertes de diversité & 0,041 & 34 \% & 0,019 & 0,04 \\ \hline
+C sans modulation FiLM & 0,030 & 28 \% & 0,015 & 0,10 \\ \hline
+C sans projection & 0,131 & 100 \% & — & 0 \\ \hline
+\end{tabular}
+\end{table}
+Retirer l'attention ou la modulation FiLM ne change presque rien : les écarts restent dans la variabilité entre graines. Les pertes de diversité ont un effet mesurable sur la diversité (0,06 contre 0,04 sans elles). La \textbf{projection} est le seul composant décisif : sans elle, le modèle ne dessine plus rien.
+
+\subsection{Diversité des propositions : une limite}
+Le bruit z doit produire plusieurs propositions différentes pour une même demande (section 2.5.2). En pratique, la diversité reste \textbf{faible} : 0,06 pour C sur le test, contre 0,63 pour le placement aléatoire. Les trois propositions de C se recouvrent donc presque entièrement : \textbf{le modèle utilise peu le bruit z}. La projection y contribue, car elle ramène des propositions différentes vers les mêmes pixels les plus probables de R. Ce point reste une limite du travail.
+
+\subsection{Réponse à la cible d'accès : une limite}
+Pour vérifier que le modèle tient compte de la cible a, un \textbf{balayage contrôlé} a été réalisé (commande « happycity response-curve ») : sur 40 tuiles du test, avec le budget du parc caché et les mêmes bruits z, la cible varie sur six niveaux, de l'accès actuel jusqu'à l'accès atteint par le glouton. Seule la cible change.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=12.5cm,height=18cm,keepaspectratio]{figures/maroc_response_curve.png}
+\caption{Accès A400 obtenu en fonction de la cible a demandée (40 tuiles du test, moyenne et écart-type entre graines)}
+\end{figure}
+Les courbes de A, B et C sont \textbf{plates} : l'accès obtenu ne change pas quand la cible varie. \textbf{Sur ce corpus, le modèle ignore la cible a.} Le glouton ciblé, lui, la suit. La cause tient à la construction des exemples (section 2.3.2) : chaque tuile n'a qu'un seul vrai parc, donc une seule cible, presque entièrement déterminée par la tuile et par la surface b. Le modèle n'a jamais vu deux cibles différentes pour une même tuile, et n'a donc aucune raison d'apprendre à s'en servir. Il apprend à « replacer un parc », pas à viser un niveau d'accès.
+
+Le même défaut avait été observé et corrigé dans la version synthétique : en ajoutant, pour chaque tuile, des solutions arrêtées à plusieurs niveaux d'accès, la pente de la réponse était passée de 0 à environ 0,7. Appliquer cette correction ici demanderait d'ajouter des cibles produites par un algorithme, et non par de vrais parcs ; ce choix a été laissé en perspective.
+
+\subsection{Temps de calcul}
+\begin{table}[H]
+\centering
+\caption{Temps de calcul par problème (60 problèmes du test, processeur, médiane)}
+\small\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{\dimexpr 0.325\linewidth-2\tabcolsep\relax}|>{\centering\arraybackslash}p{\dimexpr 0.213\linewidth-2\tabcolsep\relax}|>{\centering\arraybackslash}p{\dimexpr 0.213\linewidth-2\tabcolsep\relax}|>{\centering\arraybackslash}p{\dimexpr 0.213\linewidth-2\tabcolsep\relax}|}
+\hline
+\rowcolor{entete} \textbf{Méthode} & \textbf{Résultat produit} & \textbf{Temps médian} & \textbf{90e centile} \\ \hline
+Glouton (maximise) & 1 solution & 66 ms & 182 ms \\ \hline
+Glouton ciblé & 1 solution & 37 ms & 72 ms \\ \hline
+Glouton stochastique & 3 solutions & 38 ms & 172 ms \\ \hline
+Générateur C + projection & 3 propositions & 33 ms & 36 ms \\ \hline
+\end{tabular}
+\end{table}
+Le générateur produit trois propositions en 33 ms, avec un temps très régulier (90e centile de 36 ms, contre 72 à 182 ms pour les gloutons). Le gain reste \textbf{modeste} : toutes les méthodes restent sous le dixième de seconde en médiane, et toutes supposent les distances réseau de la tuile déjà calculées.
+
+\section{Démonstration}
+Une démonstration permet d'explorer des scénarios. Elle est accessible de trois manières, qui utilisent toutes les mêmes fonctions : la ligne de commande (« happycity demo »), un notebook et une \textbf{interface web Streamlit}. Sur le corpus réel, l'utilisateur choisit une ville et une tuile, désignée par le parc qui y a été caché. Le budget vaut la surface de ce parc, et la cible vaut par défaut l'accès obtenu avec lui. L'interface affiche les propositions du modèle, le \textbf{vrai parc} et le glouton ciblé, avec leurs indicateurs exacts. Elle signale les propositions vides et rappelle que le modèle suit peu la cible a.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=16.0cm,height=18cm,keepaspectratio]{figures/maroc_ui.png}
+\caption{Interface Streamlit sur une tuile de Rabat : propositions de C, parc réel et glouton ciblé}
+\end{figure}
+\begin{figure}[H]
+\centering
+\includegraphics[width=16.0cm,height=18cm,keepaspectratio]{figures/maroc_demo_rabat.png}
+\caption{Scénario sur une tuile de Rabat : les trois propositions et le vrai parc portent l'accès de 89 \% à 93 \%}
+\end{figure}
+Dans cet exemple, les trois propositions de C placent la verdure au même endroit que le parc réel et obtiennent le même accès (93 \%), avec une surface plus petite (environ 6 000 m² contre 11 000 m²). Le glouton ciblé atteint 96 \% avec seulement 704 m², en choisissant un autre emplacement.
+
+\section{Qualité logicielle}
+Le projet suit les bonnes pratiques du génie logiciel :
+
+\begin{itemize}
+  \item \textbf{190 tests automatisés} : calculs vérifiés à la main, validation croisée avec NetworkX, propriétés de l'opérateur de projection, construction des paires « parc caché », entraînement de bout en bout, interface testée sans navigateur ;
+  \item \textbf{contrôles de style et de typage} (ruff, mypy) avant chaque enregistrement du code ;
+  \item \textbf{intégration continue} sur GitHub, qui relance tous les contrôles sous Python 3.11 et 3.12 ;
+  \item \textbf{reproductibilité} : graines aléatoires, configuration et version du code enregistrées avec chaque modèle ; l'ancienne version (Marrakech et données synthétiques) reste reproductible avec la configuration par défaut.
+\end{itemize}
+\begin{figure}[H]
+\centering
+\includegraphics[width=15.0cm,height=18cm,keepaspectratio]{figures/github_ci.png}
+\caption{Historique de l'intégration continue sur GitHub}
+\end{figure}
+\begin{table}[H]
+\centering
+\caption{Durées mesurées des principales étapes du pipeline (corpus Maroc)}
+\small\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{\dimexpr 0.412\linewidth-2\tabcolsep\relax}|>{\centering\arraybackslash}p{\dimexpr 0.338\linewidth-2\tabcolsep\relax}|>{\centering\arraybackslash}p{\dimexpr 0.250\linewidth-2\tabcolsep\relax}|}
+\hline
+\rowcolor{entete} \textbf{Étape} & \textbf{Commande} & \textbf{Durée} \\ \hline
+Extraction OpenStreetMap (356 zones) & happycity extract & ≈ 13 min \\ \hline
+Tuiles et accès actuel (3 204 tuiles) & happycity rasterize, access & ≈ 6 min \\ \hline
+Entraînement des 13 modèles & notebook Kaggle & ≈ 2 h \\ \hline
+Évaluation complète (732 problèmes) & happycity evaluate & ≈ 3 min \\ \hline
+\end{tabular}
+\end{table}
+\section{Conclusion}
+Ce chapitre a présenté la réalisation de HappyCity Gen sur des données entièrement réelles. Sur des villes jamais vues, la variante C, grâce à l'opérateur de projection, retrouve l'accès apporté par de vrais parcs mieux que le hasard et que le glouton ciblé. Le travail met aussi en évidence trois limites : 30 \% de propositions vides, une diversité faible et une cible d'accès ignorée, dont la cause a été identifiée. La démonstration rend ces résultats accessibles, sans les masquer.
+
+\chapter*{Conclusion Générale et Perspectives}
+\addcontentsline{toc}{chapter}{Conclusion Générale et Perspectives}
+\markboth{Conclusion Générale et Perspectives}{}
+Ce projet a montré qu'un modèle d'intelligence artificielle générative, entraîné uniquement sur des données réelles, peut proposer des emplacements d'espaces verts plausibles pour des villes marocaines. HappyCity Gen transforme les données OpenStreetMap de 42 villes en images exploitables, apprend à partir de parcs qui existent réellement, génère plusieurs propositions par scénario et les évalue avec des indicateurs d'accessibilité calculés sur le réseau piéton.
+
+Les principaux résultats sont les suivants :
+
+\begin{itemize}
+  \item le modèle est un \textbf{GAN conditionnel} de type pix2pix (générateur U-Net, discriminateur PatchGAN), entraîné avec une perte LSGAN complétée par des termes de reconstruction, de violations, de condition et de diversité ;
+  \item le corpus compte \textbf{356 zones dans 42 villes} et \textbf{1 358 exemples} construits en cachant un vrai parc ; le test porte sur Rabat, Salé et Témara, jamais vues pendant l'entraînement ;
+  \item sur ce test, la variante C retrouve l'accès apporté par le vrai parc avec un écart de \textbf{0,034}, contre 0,069 pour un placement aléatoire et 0,055 pour le glouton ciblé ;
+  \item grâce à l'opérateur de projection, \textbf{100 \% des propositions de C respectent les règles} ; sur données réelles, la projection est aussi la condition d'un apprentissage stable : sans elle, les modèles finissent par ne rien dessiner ;
+  \item le générateur produit trois propositions en 33 ms sur processeur, avec un temps plus régulier que les gloutons.
+\end{itemize}
+Le projet présente aussi des limites, qu'il convient d'assumer :
+
+\begin{itemize}
+  \item \textbf{le modèle ignore la cible d'accès a} sur ce corpus : avec un seul vrai parc par tuile, la cible n'apporte presque aucune information de plus que la surface ;
+  \item \textbf{30 \% des propositions de C sont vides}, surtout quand le parc n'apporte qu'un faible gain d'accès ;
+  \item la \textbf{diversité des propositions est faible} (0,06 pour C) : le bruit z est peu utilisé ;
+  \item les vrais parcs n'ont pas été implantés pour maximiser l'accès : le modèle imite des choix réels, que le glouton dépasse souvent en accès ;
+  \item le corpus reste modeste (1 358 exemples) et dépend de la qualité inégale d'OpenStreetMap selon les villes.
+\end{itemize}
+Plusieurs perspectives se dégagent :
+
+\begin{itemize}
+  \item \textbf{rendre la cible a utile} : ajouter, sur les mêmes tuiles réelles, plusieurs cibles par tuile, ou cacher plusieurs parcs à la fois ;
+  \item \textbf{réduire les propositions vides} : imposer dans la projection une surface minimale proportionnelle au budget ;
+  \item \textbf{renforcer la diversité} : augmenter le poids des pertes de diversité, injecter z plus tôt dans le réseau, ou comparer avec un modèle conditionnel à variables latentes (cVAE) ou de diffusion ;
+  \item intégrer des \textbf{contraintes supplémentaires} : coût du foncier, ombre, préférences des habitants ;
+  \item faire valider les propositions par des \textbf{urbanistes} et confronter le système à des projets réels.
+\end{itemize}
+Enfin, il faut rappeler que \textbf{ces indicateurs mesurent l'accès piéton, pas le bien-être} des habitants. HappyCity Gen est un outil d'exploration et d'aide à la réflexion, qui ne remplace ni l'expertise des urbanistes ni la concertation avec les habitants.
+
+\cleardoublepage\phantomsection\addcontentsline{toc}{chapter}{Références}
+\begin{thebibliography}{99}
+\bibitem{r1} \textbf{P. Isola, J.-Y. Zhu, T. Zhou, A. A. Efros}, « Image-to-Image Translation with Conditional Adversarial Networks », IEEE Conference on Computer Vision and Pattern Recognition (CVPR), 2017, pp. 1125-1134.
+\bibitem{r2} \textbf{O. Ronneberger, P. Fischer, T. Brox}, « U-Net: Convolutional Networks for Biomedical Image Segmentation », Medical Image Computing and Computer-Assisted Intervention (MICCAI), 2015, pp. 234-241.
+\bibitem{r3} \textbf{I. Goodfellow et al.}, « Generative Adversarial Nets », Advances in Neural Information Processing Systems (NeurIPS), 2014.
+\bibitem{r4} \textbf{M. Mirza, S. Osindero}, « Conditional Generative Adversarial Nets », arXiv:1411.1784, 2014.
+\bibitem{r5} \textbf{E. Perez, F. Strub, H. de Vries, V. Dumoulin, A. Courville}, « FiLM: Visual Reasoning with a General Conditioning Layer », AAAI Conference on Artificial Intelligence, 2018.
+\bibitem{r6} \textbf{Q. Mao, H.-Y. Lee, H.-Y. Tseng, S. Ma, M.-H. Yang}, « Mode Seeking Generative Adversarial Networks for Diverse Image Synthesis », CVPR, 2019.
+\bibitem{r7} \textbf{J.-Y. Zhu et al.}, « Toward Multimodal Image-to-Image Translation », NeurIPS, 2017.
+\bibitem{r8} \textbf{X. Mao et al.}, « Least Squares Generative Adversarial Networks », IEEE International Conference on Computer Vision (ICCV), 2017.
+\bibitem{r9} \textbf{T. Miyato, T. Kataoka, M. Koyama, Y. Yoshida}, « Spectral Normalization for Generative Adversarial Networks », International Conference on Learning Representations (ICLR), 2018.
+\bibitem{r10} \textbf{O. Oktay et al.}, « Attention U-Net: Learning Where to Look for the Pancreas », Medical Imaging with Deep Learning (MIDL), 2018.
+\bibitem{r11} \textbf{E. W. Dijkstra}, « A note on two problems in connexion with graphs », Numerische Mathematik, vol. 1, 1959, pp. 269-271.
+\bibitem{r12} \textbf{G. Boeing}, « OSMnx: New methods for acquiring, constructing, analyzing, and visualizing complex street networks », Computers, Environment and Urban Systems, vol. 65, 2017, pp. 126-139.
+\bibitem{r13} \textbf{Organisation mondiale de la santé, bureau régional de l'Europe}, « Urban green spaces: a brief for action », 2017.
+\bibitem{r14} \textbf{OpenStreetMap / Geofabrik}, extrait du Maroc, \url{https://download.geofabrik.de/africa/morocco.html}, consulté le 12/11/2026.
+\bibitem{r15} \textbf{Kaggle}, \url{https://www.kaggle.com}, consulté le 06/12/2026.
+\bibitem{r16} \textbf{Dépôt du projet HappyCity Gen}, \url{https://github.com/soufianebouragaa01/happycity-gen}, consulté le 07/12/2026.
+\end{thebibliography}
+\appendix
+\chapter{Annexes}
+\clearpage
+\section{Commandes du projet}
+\begin{table}[H]
+\centering
+\caption{Commandes de l'outil « happycity » (corpus Maroc : ajouter data=maroc paths=maroc train=maroc)}
+\small\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{\dimexpr 0.344\linewidth-2\tabcolsep\relax}|>{\centering\arraybackslash}p{\dimexpr 0.656\linewidth-2\tabcolsep\relax}|}
+\hline
+\rowcolor{entete} \textbf{Commande} & \textbf{Rôle} \\ \hline
+scripts/make\_zones\_maroc.py & sélectionne les 356 zones et les répartit par ville entière \\ \hline
+happycity extract & extrait les données OpenStreetMap des zones \\ \hline
+happycity coverage-report & produit le rapport de couverture des annotations \\ \hline
+happycity rasterize & découpe les zones en tuiles 128 × 128 \\ \hline
+happycity access & calcule l'accès actuel aux espaces verts \\ \hline
+happycity make-pairs & construit les paires « parc caché » et évalue les références \\ \hline
+happycity make-dataset & assemble le jeu de données compact \\ \hline
+happycity train & entraîne une variante ou une ablation \\ \hline
+happycity evaluate & évalue tous les modèles avec les métriques exactes \\ \hline
+happycity response-curve, timing & réponse à la cible a et temps de calcul \\ \hline
+happycity demo [-{}-ui] & lance la démonstration (figure ou interface web) \\ \hline
+\end{tabular}
+\end{table}
+\section{Lancer la démonstration}
+Depuis le dossier du projet, dans PowerShell :
+
+\begin{quote}
+\texttt{cd D:\textbackslash{}Projets\textbackslash{}happycity-gen}
+\end{quote}
+
+\begin{quote}
+\texttt{uv run happycity demo -{}-ui data=maroc paths=maroc train=maroc}
+\end{quote}
+
+L'interface s'ouvre ensuite à l'adresse \url{http://localhost:8501}.
+
+\section{Dépôt du code source}
+\begin{figure}[H]
+\centering
+\includegraphics[width=15.0cm,height=18cm,keepaspectratio]{figures/github_repo.png}
+\caption{Page du dépôt GitHub du projet}
+\end{figure}
+\end{document}
